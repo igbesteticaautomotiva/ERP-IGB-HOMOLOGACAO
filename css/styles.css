@@ -12,3 +12,544 @@ html {
 .tab-active-receber { background-color: #22c55e !important; color: white !important; }
 .tab-active-pagar { background-color: #ef4444 !important; color: white !important; }
 .tab-active-baixas { background-color: #3b82f6 !important; color: white !important; }
+
+/* ==========================================================================
+   SISTEMA DE TEMA GLOBAL (MODO CLARO / MODO ESCURO GRAFITE)
+   Hierarquia de 4 níveis de profundidade + Toolbar original rgb(17 24 39)
+   ========================================================================== */
+
+body,
+aside,
+header,
+main,
+table,
+thead,
+tbody,
+tr,
+input,
+select,
+textarea,
+button {
+    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+html.dark {
+    color-scheme: dark;
+
+    /* Nível 0: Sidebar */
+    --dm-sidebar-bg: #09090b;
+
+    /* Nível 1: Fundo da tela (Canvas) */
+    --dm-app-bg: #111216;
+
+    /* Nível 2: Superfície principal (Cards, Tabelas, Modais) */
+    --dm-surface: #1a1c22;
+
+    /* Nível 3: Cabeçalhos (thead, header de modais, abas inativas, sub-painéis) */
+    --dm-surface-2: #242730;
+
+    /* Nível 4: Elementos elevados, badges neutros e hover */
+    --dm-surface-3: #2e323e;
+    --dm-hover: #282c36;
+
+    /* Toolbar preservada no tom original bg-gray-900 / bg-gray-800 */
+    --dm-toolbar: rgb(17 24 39 / 1);
+    --dm-toolbar-search: rgb(31 41 55 / 1);
+    --dm-toolbar-border: #263348;
+
+    /* Inputs com leve profundidade interna (recessed) para contraste no modal */
+    --dm-input: #121419;
+    --dm-input-disabled: #0e1014;
+
+    /* Bordas e divisórias */
+    --dm-border: #323643;
+    --dm-border-soft: #252832;
+
+    /* Tipografia */
+    --dm-text-primary: #f4f4f6;
+    --dm-text-secondary: #d1d5db;
+    --dm-text-muted: #9ca3af;
+    --dm-text-subtle: #6b7280;
+
+    /* Scrollbar */
+    --dm-scroll-track: #14161b;
+    --dm-scroll-thumb: #353945;
+    --dm-scroll-thumb-hover: #4b5163;
+}
+
+/* ==========================================================================
+   APLICAÇÃO GLOBAL DO MODO ESCURO
+   ========================================================================== */
+
+html.dark body,
+html.dark body.bg-gray-100 {
+    background-color: var(--dm-app-bg) !important;
+    color: var(--dm-text-primary);
+}
+
+/* Sidebar */
+html.dark aside {
+    background-color: var(--dm-sidebar-bg) !important;
+    border-right: 1px solid var(--dm-border-soft);
+}
+
+html.dark aside nav a:hover {
+    background-color: var(--dm-surface) !important;
+}
+
+html.dark aside nav a.bg-gray-800 {
+    background-color: var(--dm-surface-2) !important;
+}
+
+/* Cabeçalho Superior */
+html.dark header {
+    background-color: var(--dm-app-bg) !important;
+    border-bottom-color: var(--dm-border-soft) !important;
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) !important;
+}
+
+/* Superfícies principais (Cards, Tabelas, Modais, Pílula do Usuário) */
+html.dark .bg-white {
+    background-color: var(--dm-surface) !important;
+}
+
+/* Profundidade sutil nos cards/tabelas principais para destacá-los do fundo */
+html.dark main .bg-white.rounded-xl,
+html.dark main .bg-white.rounded-\[24px\] {
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.32) !important;
+}
+
+/* Cabeçalhos de tabelas, headers de modais e sub-blocos */
+html.dark .bg-gray-50,
+html.dark .bg-gray-50\/70 {
+    background-color: var(--dm-surface-2) !important;
+}
+
+html.dark .bg-gray-100:not(body) {
+    background-color: var(--dm-surface-2) !important;
+}
+
+/* Linha-mãe de grupo parcelado no Financeiro (mais destacada que parcelas filhas) */
+html.dark tr.bg-gray-100\/60 {
+    background-color: var(--dm-surface-2) !important;
+}
+
+/* Fundo da área de prévia ao redor do papel branco de Recibo / Orçamento */
+html.dark #modal-recibo .bg-gray-100,
+html.dark #modal-imprimir-orcamento .bg-gray-100 {
+    background-color: var(--dm-app-bg) !important;
+}
+
+/* Botões de Abas Inativas (Serviços, Agendamentos, Financeiro) */
+html.dark button.bg-gray-200,
+html.dark main .flex.gap-2.mb-2.shrink-0 > button.bg-gray-200 {
+    background-color: #242730 !important;
+    color: var(--dm-text-secondary) !important;
+    border: 1px solid var(--dm-border);
+}
+
+html.dark button.bg-gray-200:hover,
+html.dark main .flex.gap-2.mb-2.shrink-0 > button.bg-gray-200:hover {
+    background-color: var(--dm-surface-3) !important;
+    color: var(--dm-text-primary) !important;
+}
+
+/* Badges neutros em tabelas (categoria de serviço / financeiro) */
+html.dark span.bg-gray-100,
+html.dark span.bg-gray-200 {
+    background-color: var(--dm-surface-3) !important;
+    color: var(--dm-text-secondary) !important;
+    border-color: var(--dm-border) !important;
+}
+
+/* ==========================================================================
+   BARRAS DE FERRAMENTAS (PRESERVA COR ORIGINAL rgb(17 24 39))
+   ========================================================================== */
+html.dark .bg-gray-900 {
+    background-color: var(--dm-toolbar) !important;
+    border: 1px solid var(--dm-toolbar-border);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+}
+
+html.dark .bg-gray-900 .bg-gray-800 {
+    background-color: var(--dm-toolbar-search) !important;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+html.dark .bg-gray-900 .border-gray-700 {
+    border-color: #2b384d !important;
+}
+
+/* Botões HOJE e setas de data dentro da toolbar de Agendamentos */
+html.dark .bg-gray-900 button.bg-white,
+html.dark .bg-gray-900 button.bg-gray-200 {
+    background-color: rgb(31 41 55 / 1) !important;
+    color: var(--dm-text-primary) !important;
+    border: 1px solid #374151 !important;
+}
+
+html.dark .bg-gray-900 button.bg-white:hover,
+html.dark .bg-gray-900 button.bg-gray-200:hover {
+    background-color: #374151 !important;
+}
+
+/* Botões primários Salvar em Modais */
+html.dark form button[type="submit"].bg-gray-900 {
+    background-color: #2563eb !important;
+    border-color: #2563eb !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 10px rgba(37, 99, 235, 0.3);
+}
+
+html.dark form button[type="submit"].bg-gray-900:hover {
+    background-color: #1d4ed8 !important;
+}
+
+/* Avatar "B" no cabeçalho */
+html.dark header .bg-gray-800 {
+    background-color: var(--dm-surface-3) !important;
+    border: 1px solid var(--dm-border);
+}
+
+/* Bordas */
+html.dark .border-gray-50,
+html.dark .border-gray-100 {
+    border-color: var(--dm-border-soft) !important;
+}
+
+html.dark .border-gray-200,
+html.dark .border-gray-300 {
+    border-color: var(--dm-border) !important;
+}
+
+/* Tipografia / Textos */
+html.dark .text-gray-900,
+html.dark .text-gray-800 {
+    color: var(--dm-text-primary) !important;
+}
+
+html.dark .text-gray-700,
+html.dark .text-gray-600 {
+    color: var(--dm-text-secondary) !important;
+}
+
+html.dark .text-gray-500,
+html.dark .text-gray-400 {
+    color: var(--dm-text-muted) !important;
+}
+
+html.dark .text-gray-300 {
+    color: var(--dm-text-subtle) !important;
+}
+
+/* Hover em linhas de tabela e opções */
+html.dark tbody tr:hover,
+html.dark .hover\:bg-gray-50:hover,
+html.dark .hover\:bg-gray-100:hover {
+    background-color: var(--dm-hover) !important;
+}
+
+html.dark thead tr:hover {
+    background-color: transparent !important;
+}
+
+/* Inputs, Selects e Textareas (recessed para contraste claro contra o modal #1a1c22) */
+html.dark input:not([type="checkbox"]):not([type="radio"]):not(.bg-transparent),
+html.dark select,
+html.dark textarea {
+    background-color: var(--dm-input) !important;
+    color: var(--dm-text-primary) !important;
+    border-color: var(--dm-border) !important;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+    color: var(--dm-text-subtle) !important;
+}
+
+html.dark input:focus:not([type="checkbox"]):not([type="radio"]):not(.bg-transparent),
+html.dark select:focus,
+html.dark textarea:focus {
+    border-color: #3b82f6 !important;
+}
+
+html.dark input:disabled,
+html.dark input[readonly],
+html.dark select:disabled {
+    background-color: var(--dm-input-disabled) !important;
+    color: var(--dm-text-subtle) !important;
+}
+
+html.dark select option {
+    background-color: var(--dm-surface) !important;
+    color: var(--dm-text-primary) !important;
+}
+
+/* Backdrop dos Modais */
+html.dark .bg-black\/50 {
+    background-color: rgba(0, 0, 0, 0.74) !important;
+}
+
+/* ==========================================================================
+   CARDS KPI DE AGENDAMENTOS (4 CARDS SUPERIORES)
+   ========================================================================== */
+html.dark .bg-\[\#eaeffc\] {
+    background-color: rgba(97, 133, 235, 0.14) !important;
+    border-color: rgba(97, 133, 235, 0.30) !important;
+}
+
+html.dark .bg-\[\#fcf8e3\] {
+    background-color: rgba(192, 202, 51, 0.14) !important;
+    border-color: rgba(192, 202, 51, 0.30) !important;
+}
+
+html.dark .bg-\[\#ebf8ee\] {
+    background-color: rgba(74, 222, 128, 0.14) !important;
+    border-color: rgba(74, 222, 128, 0.30) !important;
+}
+
+html.dark .bg-\[\#faeaea\] {
+    background-color: rgba(185, 87, 86, 0.17) !important;
+    border-color: rgba(185, 87, 86, 0.35) !important;
+}
+
+html.dark .ring-offset-1 {
+    --tw-ring-offset-color: var(--dm-app-bg);
+}
+
+/* Preservar ícone escuro dentro dos quadrados coloridos vibrantes (amarelo e verde) */
+html.dark .bg-\[\#c0ca33\],
+html.dark .bg-\[\#c0ca33\] i,
+html.dark .bg-\[\#4ade80\],
+html.dark .bg-\[\#4ade80\] i {
+    color: #0f172a !important;
+}
+
+/* ==========================================================================
+   BADGES DE STATUS E CORES SEMÂNTICAS (TABELAS, HISTÓRICO E FINANCEIRO)
+   ========================================================================== */
+html.dark .bg-green-100 {
+    background-color: rgba(34, 197, 94, 0.16) !important;
+}
+html.dark .text-green-700,
+html.dark .text-green-600 {
+    color: #4ade80 !important;
+}
+
+html.dark .bg-red-100 {
+    background-color: rgba(239, 68, 68, 0.16) !important;
+}
+html.dark .text-red-700,
+html.dark .text-red-600 {
+    color: #f87171 !important;
+}
+
+html.dark .bg-yellow-100 {
+    background-color: rgba(234, 179, 8, 0.16) !important;
+}
+html.dark .text-yellow-700 {
+    color: #facc15 !important;
+}
+
+html.dark .bg-blue-100 {
+    background-color: rgba(59, 130, 246, 0.16) !important;
+}
+html.dark .text-blue-700,
+html.dark .text-blue-600 {
+    color: #60a5fa !important;
+}
+
+/* Badges de status da tabela de Agendamentos e Orçamentos */
+html.dark span.bg-\[\#4ade80\] {
+    background-color: rgba(74, 222, 128, 0.20) !important;
+    color: #4ade80 !important;
+    border: 1px solid rgba(74, 222, 128, 0.35);
+}
+
+html.dark span.bg-\[\#cceb34\] {
+    background-color: rgba(204, 235, 52, 0.18) !important;
+    color: #d9f99d !important;
+    border: 1px solid rgba(204, 235, 52, 0.35);
+}
+
+html.dark span.bg-\[\#f87171\] {
+    background-color: rgba(248, 113, 113, 0.20) !important;
+    color: #fca5a5 !important;
+    border: 1px solid rgba(248, 113, 113, 0.35);
+}
+
+html.dark span.bg-\[\#eaeffc\] {
+    background-color: rgba(97, 133, 235, 0.20) !important;
+    color: #93b4ff !important;
+    border: 1px solid rgba(97, 133, 235, 0.35);
+}
+
+html.dark .bg-\[\#f3e8ff\] {
+    background-color: rgba(168, 85, 247, 0.20) !important;
+    color: #d8b4fe !important;
+    border-color: rgba(168, 85, 247, 0.35) !important;
+}
+
+/* Áreas temáticas em Modais */
+html.dark .bg-green-50 {
+    background-color: rgba(34, 197, 94, 0.12) !important;
+    border-color: rgba(34, 197, 94, 0.32) !important;
+    color: #4ade80 !important;
+}
+html.dark .text-green-900 {
+    color: #86efac !important;
+}
+
+html.dark .bg-purple-50 {
+    background-color: rgba(147, 51, 234, 0.13) !important;
+    border-color: rgba(168, 85, 247, 0.32) !important;
+}
+html.dark .border-purple-100,
+html.dark .border-purple-200 {
+    border-color: rgba(168, 85, 247, 0.32) !important;
+}
+html.dark .text-purple-900,
+html.dark .text-purple-700 {
+    color: #d8b4fe !important;
+}
+
+html.dark .bg-blue-50 {
+    background-color: rgba(59, 130, 246, 0.14) !important;
+    border-color: rgba(59, 130, 246, 0.30) !important;
+}
+html.dark .bg-red-50 {
+    background-color: rgba(239, 68, 68, 0.14) !important;
+    border-color: rgba(239, 68, 68, 0.30) !important;
+}
+
+/* ==========================================================================
+   GRADE VISUAL DE HORÁRIOS (AGENDAMENTOS -> ABA GRADE)
+   ========================================================================== */
+html.dark .bg-\[\#f5f5f5\] {
+    background-color: var(--dm-surface-2) !important;
+    border-color: var(--dm-border) !important;
+}
+
+html.dark .bg-\[\#f5f5f5\]:hover {
+    background-color: var(--dm-surface-3) !important;
+    border-color: #4b5563 !important;
+}
+
+html.dark .border-\[\#a1c4fd\] {
+    background-color: rgba(59, 130, 246, 0.08) !important;
+    border-color: rgba(96, 165, 250, 0.45) !important;
+}
+
+html.dark .border-\[\#a1c4fd\]:hover {
+    background-color: rgba(59, 130, 246, 0.18) !important;
+    border-color: #60a5fa !important;
+}
+
+html.dark .text-\[\#3366ff\] {
+    color: #60a5fa !important;
+}
+
+/* ==========================================================================
+   BOTÃO DE TEMA NO CABEÇALHO
+   ========================================================================== */
+.theme-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.45rem 0.85rem;
+    border-radius: 9999px;
+    background-color: #ffffff;
+    border: 1px solid #f3f4f6;
+    color: #374151;
+    font-size: 0.78rem;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    cursor: pointer;
+}
+
+.theme-toggle-btn:hover {
+    background-color: #f9fafb;
+    border-color: #e5e7eb;
+}
+
+html.dark .theme-toggle-btn {
+    background-color: var(--dm-surface) !important;
+    border-color: var(--dm-border) !important;
+    color: var(--dm-text-primary) !important;
+}
+
+html.dark .theme-toggle-btn:hover {
+    background-color: var(--dm-surface-2) !important;
+}
+
+/* Scrollbar personalizada no Modo Escuro */
+html.dark ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+html.dark ::-webkit-scrollbar-track {
+    background: var(--dm-scroll-track);
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+    background: var(--dm-scroll-thumb);
+    border-radius: 9999px;
+}
+
+html.dark ::-webkit-scrollbar-thumb:hover {
+    background: var(--dm-scroll-thumb-hover);
+}
+
+/* ==========================================================================
+   ISOLAMENTO DE PAPEL BRANCO PARA EXPORTAÇÃO PNG (RECIBO & ORÇAMENTO)
+   ========================================================================== */
+html.dark .paper-preview-light {
+    background-color: #ffffff !important;
+    color: #333333 !important;
+    border-color: #e5e7eb !important;
+    color-scheme: light;
+}
+
+html.dark .paper-preview-light .bg-\[\#0a0a0a\] {
+    background-color: #0a0a0a !important;
+}
+
+html.dark .paper-preview-light .bg-gray-50 {
+    background-color: #f9fafb !important;
+}
+
+html.dark .paper-preview-light .border-gray-100 {
+    border-color: #f3f4f6 !important;
+}
+
+html.dark .paper-preview-light .text-gray-900 {
+    color: #111827 !important;
+}
+
+html.dark .paper-preview-light .text-gray-800 {
+    color: #1f2937 !important;
+}
+
+html.dark .paper-preview-light .text-gray-700 {
+    color: #374151 !important;
+}
+
+html.dark .paper-preview-light .text-gray-600 {
+    color: #4b5563 !important;
+}
+
+html.dark .paper-preview-light .text-gray-500 {
+    color: #6b7280 !important;
+}
+
+html.dark .paper-preview-light .text-gray-400 {
+    color: #9ca3af !important;
+}
+
+html.dark .paper-preview-light .border-gray-200 {
+    border-color: #e5e7eb !important;
+}
+
+html.dark .paper-preview-light .border-gray-400 {
+    border-color: #9ca3af !important;
+}
