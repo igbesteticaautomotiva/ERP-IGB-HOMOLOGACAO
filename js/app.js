@@ -13,6 +13,29 @@ let modalActionContext = 'novo';
 // ==========================================
 // UTILITÁRIOS GLOBAIS
 // ==========================================
+function escapeHtml(valor) {
+    if (valor === null || valor === undefined) return '';
+    return String(valor)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function escapeJsAttr(valor) {
+    if (valor === null || valor === undefined) return '';
+    return String(valor)
+        .replace(/\\/g, '\\\\')
+        .replace(/'/g, "\\'")
+        .replace(/\r/g, '\\r')
+        .replace(/\n/g, '\\n')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+}
+
 function gerarIdGrupo() {
     if (window.crypto && window.crypto.randomUUID) {
         return window.crypto.randomUUID();
@@ -157,29 +180,88 @@ function openModal(modalId) {
 }
 
 function closeModal(modalId) {
-    document.getElementById(modalId).classList.add('hidden');
+    const modal = document.getElementById(modalId);
+    if (modal) modal.classList.add('hidden');
     
     if (modalId === 'modal-cliente') {
-        document.getElementById('form-cliente').reset();
+        const formCli = document.getElementById('form-cliente');
+        if (formCli) formCli.reset();
         clienteEmEdicaoId = null;
+        if (typeof idEditCliente !== 'undefined') idEditCliente = null;
+        if (typeof nomeEditClienteAntigo !== 'undefined') nomeEditClienteAntigo = "";
     }
     
     if (modalId === 'modal-veiculo') {
-        document.getElementById('form-veiculo').reset();
+        const formVei = document.getElementById('form-veiculo');
+        if (formVei) formVei.reset();
         veiculoEmEdicaoId = null;
+        if (typeof idEditVeiculo !== 'undefined') idEditVeiculo = null;
     }
     
     if (modalId === 'modal-financeiro') {
-        document.getElementById('form-financeiro').reset();
+        const formFin = document.getElementById('form-financeiro');
+        if (formFin) formFin.reset();
         financeiroEmEdicaoId = null;
         financeiroEmEdicaoGrupoId = null;
         modalActionContext = 'novo';
+        if (typeof baixarAoSalvarFinanceiro !== 'undefined') baixarAoSalvarFinanceiro = false;
         
+        const descInput = document.getElementById('fin-descricao');
+        if (descInput) {
+            descInput.disabled = false;
+            descInput.classList.remove('bg-gray-100', 'text-gray-400');
+        }
+
         document.getElementById('fin-valor-total').disabled = false;
         document.getElementById('fin-valor-pago').disabled = false;
         document.getElementById('fin-vencimento').disabled = false;
         document.getElementById('fin-status').disabled = false;
-        document.getElementById('fin-lista-parcelas').classList.add('hidden');
+
+        const chkParcelas = document.getElementById('fin-tem-parcelas');
+        const inputParcelas = document.getElementById('fin-parcelas');
+        const inputIntervalo = document.getElementById('fin-intervalo');
+        const divParcelamento = document.getElementById('fin-div-parcelamento');
+        if (divParcelamento) divParcelamento.classList.remove('hidden');
+        if (chkParcelas) {
+            chkParcelas.checked = false;
+            chkParcelas.disabled = false;
+        }
+        if (inputParcelas) {
+            inputParcelas.disabled = true;
+            inputParcelas.value = 1;
+            inputParcelas.classList.add('bg-gray-100', 'text-gray-400');
+            inputParcelas.classList.remove('bg-white');
+        }
+        if (inputIntervalo) {
+            inputIntervalo.disabled = true;
+            inputIntervalo.value = 30;
+            inputIntervalo.classList.add('bg-gray-100', 'text-gray-400');
+            inputIntervalo.classList.remove('bg-white');
+        }
+
+        const listaParcelas = document.getElementById('fin-lista-parcelas');
+        if (listaParcelas) {
+            listaParcelas.classList.add('hidden');
+            listaParcelas.innerHTML = '';
+        }
+
+        const contServicos = document.getElementById('fin-servicos-container');
+        const listaServicos = document.getElementById('fin-lista-servicos');
+        const selCatServ = document.getElementById('fin-servicos-categoria');
+        const resumoServ = document.getElementById('fin-servicos-selecionados-resumo');
+        if (contServicos) contServicos.classList.add('hidden');
+        if (selCatServ) selCatServ.value = '';
+        if (resumoServ) {
+            resumoServ.classList.add('hidden');
+            resumoServ.innerHTML = '';
+        }
+        if (listaServicos) {
+            listaServicos.innerHTML = '<span class="text-xs text-gray-400">Selecione uma categoria acima para incluir serviços neste lançamento.</span>';
+        }
+        if (typeof finServicosSelecionados !== 'undefined') finServicosSelecionados = [];
+
+        const btnBaixar = document.getElementById('btn-baixar-fin');
+        if (btnBaixar) btnBaixar.classList.add('hidden');
     }
 }
 
@@ -188,15 +270,22 @@ function closeModal(modalId) {
 // ==========================================
 document.addEventListener('DOMContentLoaded', () => {
     const aplicarMascaraTelefone = function (e) {
+        if (typeof mascaraTelefone === 'function') {
+            mascaraTelefone(e.target);
+            return;
+        }
         let x = e.target.value.replace(/\D/g, '').match(/(\d{0,2})(\d{0,5})(\d{0,4})/);
         e.target.value = !x[2] ? x[1] : '(' + x[1] + ') ' + x[2] + (x[3] ? '-' + x[3] : '');
     };
 
     const cliTelefone = document.getElementById('cli-telefone');
-    if(cliTelefone) cliTelefone.addEventListener('input', aplicarMascaraTelefone);
+    if (cliTelefone && !cliTelefone.getAttribute('oninput')) cliTelefone.addEventListener('input', aplicarMascaraTelefone);
     
     const veiTelefone = document.getElementById('vei-cliente-telefone');
-    if(veiTelefone) veiTelefone.addEventListener('input', aplicarMascaraTelefone);
+    if (veiTelefone) veiTelefone.addEventListener('input', aplicarMascaraTelefone);
+
+    const orcTelefone = document.getElementById('orc-telefone');
+    if (orcTelefone) orcTelefone.addEventListener('input', aplicarMascaraTelefone);
 
     const inputValorTotal = document.getElementById('fin-valor-total');
     const inputValorPago = document.getElementById('fin-valor-pago');
@@ -221,6 +310,60 @@ document.addEventListener('DOMContentLoaded', () => {
     const inputValorAgendamento = document.getElementById('agen-valor');
     if(inputValorAgendamento) inputValorAgendamento.addEventListener('input', aplicarMascaraMoeda);
 
+    const inputValorOrcamento = document.getElementById('orc-valor');
+    if(inputValorOrcamento) inputValorOrcamento.addEventListener('input', aplicarMascaraMoeda);
+
     const inputValorServico = document.getElementById('srv-preco');
     if(inputValorServico) inputValorServico.addEventListener('input', aplicarMascaraMoeda);
+
+    inicializarTema();
 });
+
+// ==========================================
+// TEMA GLOBAL (MODO CLARO / ESCURO GRAFITE)
+// ==========================================
+const THEME_STORAGE_KEY = 'igb_theme';
+
+function atualizarBotaoTemaUI(isDark) {
+    const icon = document.getElementById('theme-toggle-icon');
+    const label = document.getElementById('theme-toggle-label');
+    const btn = document.getElementById('btn-toggle-theme');
+
+    if (icon) {
+        icon.className = isDark ? 'ph ph-sun text-lg text-yellow-400' : 'ph ph-moon text-lg text-gray-700';
+    }
+    if (label) {
+        label.innerText = isDark ? 'Claro' : 'Escuro';
+    }
+    if (btn) {
+        btn.title = isDark ? 'Alternar para Modo Claro' : 'Alternar para Modo Escuro';
+        btn.setAttribute('aria-pressed', String(isDark));
+    }
+}
+
+window.aplicarTema = function(tema) {
+    const isDark = tema === 'dark';
+    document.documentElement.classList.toggle('dark', isDark);
+
+    try {
+        localStorage.setItem(THEME_STORAGE_KEY, isDark ? 'dark' : 'light');
+    } catch (e) {}
+
+    atualizarBotaoTemaUI(isDark);
+};
+
+window.toggleTema = function() {
+    const isCurrentlyDark = document.documentElement.classList.contains('dark');
+    window.aplicarTema(isCurrentlyDark ? 'light' : 'dark');
+};
+
+function inicializarTema() {
+    let temaSalvo = 'light';
+    try {
+        temaSalvo = localStorage.getItem(THEME_STORAGE_KEY) || 'light';
+    } catch (e) {}
+
+    const isDark = temaSalvo === 'dark';
+    document.documentElement.classList.toggle('dark', isDark);
+    atualizarBotaoTemaUI(isDark);
+}
