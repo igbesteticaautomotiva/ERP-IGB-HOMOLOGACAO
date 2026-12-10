@@ -10,18 +10,54 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
+// ==========================================
+// NOVO: Função para aplicar máscara de telefone em tempo real
+// ==========================================
+function mascaraTelefone(input) {
+    let v = input.value.replace(/\D/g, ''); // Remove tudo que não é dígito
+    if (v.length > 11) v = v.slice(0, 11); // Limita a 11 caracteres numéricos
+    
+    // Aplica a formatação (XX) XXXXX-XXXX
+    if (v.length > 2 && v.length <= 6) {
+        v = `(${v.slice(0, 2)}) ${v.slice(2)}`;
+    } else if (v.length > 6 && v.length <= 10) { // Fixo ou celular com 8 dígitos
+        v = `(${v.slice(0, 2)}) ${v.slice(2, 6)}-${v.slice(6)}`;
+    } else if (v.length > 10) { // Celular com 9 dígitos (Padrão)
+        v = `(${v.slice(0, 2)}) ${v.slice(2, 7)}-${v.slice(7)}`;
+    }
+    input.value = v;
+}
+
 async function loadClientes() {
     if (!supabaseClient) return;
 
-    const { data, error } = await supabaseClient
-        .from('clientes')
-        .select('*')
-        .eq('apagado', 'N')
-        .order('nome');
+    const [{ data, error }, { data: finalizados }] = await Promise.all([
+        supabaseClient
+            .from('clientes')
+            .select('*')
+            .eq('apagado', 'N')
+            .order('nome'),
+        supabaseClient
+            .from('agendamentos')
+            .select('cliente_nome, servicos, descricao, data_agendamento, horario')
+            .eq('apagado', 'N')
+            .eq('status', 'Finalizado')
+            .order('data_agendamento', { ascending: false })
+            .order('horario', { ascending: false })
+    ]);
 
     if (error) {
         console.error('Erro ao carregar clientes:', error);
         return;
+    }
+
+    const ultimoPorCliente = {};
+    if (finalizados) {
+        finalizados.forEach(ag => {
+            if (ag.cliente_nome && !ultimoPorCliente[ag.cliente_nome]) {
+                ultimoPorCliente[ag.cliente_nome] = ag;
+            }
+        });
     }
 
     const tbody = document.getElementById('tabela-clientes-body');
@@ -35,16 +71,24 @@ async function loadClientes() {
     }
 
     data.forEach(cli => {
+        const ult = ultimoPorCliente[cli.nome];
+        let ultServicoHtml = escapeHtml(cli.ultimo_servico || '-');
+        if (ult) {
+            const nomeServ = (ult.servicos && ult.servicos.trim()) ? ult.servicos.trim() : (ult.descricao || '-');
+            const dataFmt = ult.data_agendamento ? ult.data_agendamento.split('-').reverse().join('/') : '-';
+            ultServicoHtml = `<span class="font-medium text-gray-800 block">${escapeHtml(nomeServ)}</span><span class="text-[10px] text-gray-500">${escapeHtml(dataFmt)}</span>`;
+        }
+
         tbody.innerHTML += `
             <tr class="border-b border-gray-100 bg-white hover:bg-gray-50 transition-colors">
-                <td class="py-4 px-6 font-bold text-gray-900">${cli.nome}</td>
-                <td class="py-4 px-6 text-gray-600">${cli.telefone}</td>
-                <td class="py-4 px-6 text-gray-600">${cli.endereco || '-'}</td>
-                <td class="py-4 px-6 text-gray-600">${cli.email || '-'}</td>
-                <td class="py-4 px-6 text-gray-600">${cli.ultimo_servico || '-'}</td>
+                <td class="py-4 px-6 font-bold text-gray-900">${escapeHtml(cli.nome)}</td>
+                <td class="py-4 px-6 text-gray-600">${escapeHtml(cli.telefone)}</td>
+                <td class="py-4 px-6 text-gray-600">${escapeHtml(cli.endereco || '-')}</td>
+                <td class="py-4 px-6 text-gray-600">${escapeHtml(cli.email || '-')}</td>
+                <td class="py-4 px-6 text-gray-600 text-xs">${ultServicoHtml}</td>
                 <td class="py-4 px-6 text-center whitespace-nowrap">
-                    <button onclick="editarCliente('${cli.id}')" class="text-gray-400 hover:text-blue-600 mx-1 transition-colors" title="Editar"><i class="ph ph-pencil-simple text-xl"></i></button>
-                    <button onclick="deletarCliente('${cli.id}')" class="text-gray-400 hover:text-red-600 mx-1 transition-colors" title="Apagar"><i class="ph ph-trash text-xl"></i></button>
+                    <button onclick="editarCliente('${escapeJsAttr(cli.id)}')" class="text-gray-400 hover:text-blue-600 mx-1 transition-colors" title="Editar"><i class="ph ph-pencil-simple text-xl"></i></button>
+                    <button onclick="deletarCliente('${escapeJsAttr(cli.id)}')" class="text-gray-400 hover:text-red-600 mx-1 transition-colors" title="Apagar"><i class="ph ph-trash text-xl"></i></button>
                 </td>
             </tr>
         `;
@@ -57,7 +101,6 @@ function abrirModalNovoCliente() {
     document.getElementById('form-cliente').reset();
     document.getElementById('titulo-modal-cliente').innerText = 'Novo Cliente';
     
-    // Reseta o select da Categoria do Veículo
     document.getElementById('cli-veiculo-categoria').value = "Hatch/Sedan";
 
     document.getElementById('cli-tabs-nav').classList.add('hidden');
@@ -66,10 +109,6 @@ function abrirModalNovoCliente() {
     
     switchCliTab('dados');
     document.getElementById('modal-cliente').classList.remove('hidden');
-}
-
-function closeModal(modalId) {
-    document.getElementById(modalId).classList.add('hidden');
 }
 
 function switchCliTab(tab) {
@@ -113,16 +152,15 @@ async function carregarVeiculosDoClienteModal(clienteNome) {
         .select('*')
         .eq('cliente_nome', clienteNome)
         .eq('apagado', 'N')
-        .order('nome');
+        .order('created_at', { ascending: true });
     
     if (data && data.length > 0) {
         container.classList.remove('hidden');
         lista.innerHTML = '';
         
         data.forEach(v => {
-            const catAtual = v.categoria || "Hatch/Sedan";
+            const catAtual = (v.categoria === 'Outros') ? 'Geral' : (v.categoria || "Hatch/Sedan");
             
-            // Renderiza as options do Select selecionando a correta do BD
             const catOptions = `
                 <option value="Hatch/Sedan" ${catAtual === 'Hatch/Sedan' ? 'selected' : ''}>Hatch/Sedan</option>
                 <option value="SUV/Caminhonete" ${catAtual === 'SUV/Caminhonete' ? 'selected' : ''}>SUV/Camin</option>
@@ -130,35 +168,42 @@ async function carregarVeiculosDoClienteModal(clienteNome) {
                 <option value="Moto Média Cilindrada" ${catAtual === 'Moto Média Cilindrada' ? 'selected' : ''}>Moto Média</option>
                 <option value="Moto Alta Cilindrada" ${catAtual === 'Moto Alta Cilindrada' ? 'selected' : ''}>Moto Alta</option>
                 <option value="Biz" ${catAtual === 'Biz' ? 'selected' : ''}>Biz</option>
-                <option value="Outros" ${catAtual === 'Outros' ? 'selected' : ''}>Outros</option>
+                <option value="Geral" ${catAtual === 'Geral' ? 'selected' : ''}>Geral</option>
             `;
 
+            const nomeVeiEsc = escapeHtml(v.nome || '');
+            const corVeiEsc = escapeHtml(v.cor || '');
+            const anoVeiEsc = escapeHtml(v.ano || '');
+            const vIdHtml = escapeHtml(v.id);
+            const vIdJs = escapeJsAttr(v.id);
+            const cliNomeJs = escapeJsAttr(clienteNome);
+
             lista.innerHTML += `
-                <div class="bg-white border border-gray-200 rounded-lg p-3 shadow-sm relative transition-all hover:border-blue-300 mb-2">
+                <div data-veiculo-id="${vIdHtml}" data-veiculo-nome-antigo="${nomeVeiEsc}" class="cli-veiculo-card bg-white border border-gray-200 rounded-lg p-3 shadow-sm relative transition-all hover:border-blue-300 mb-2">
                     <div class="grid grid-cols-12 gap-2 items-end">
                         <div class="col-span-6">
                             <label class="block text-[10px] text-gray-500 uppercase font-bold mb-0.5">Modelo</label>
-                            <input type="text" id="cli-edit-vei-nome-${v.id}" value="${v.nome}" class="w-full border border-gray-200 rounded px-2 py-1.5 text-xs focus:border-blue-500 outline-none font-medium text-gray-800">
+                            <input type="text" id="cli-edit-vei-nome-${vIdHtml}" value="${nomeVeiEsc}" class="w-full border border-gray-200 rounded px-2 py-1.5 text-xs focus:border-blue-500 outline-none font-medium text-gray-800">
                         </div>
                         <div class="col-span-6">
                             <label class="block text-[10px] text-gray-500 uppercase font-bold mb-0.5">Categoria</label>
-                            <select id="cli-edit-vei-categoria-${v.id}" class="w-full border border-gray-200 rounded px-2 py-1.5 text-xs focus:border-blue-500 outline-none font-medium text-gray-800">
+                            <select id="cli-edit-vei-categoria-${vIdHtml}" class="w-full border border-gray-200 rounded px-2 py-1.5 text-xs focus:border-blue-500 outline-none font-medium text-gray-800">
                                 ${catOptions}
                             </select>
                         </div>
                         <div class="col-span-4">
                             <label class="block text-[10px] text-gray-500 uppercase font-bold mb-0.5">Cor</label>
-                            <input type="text" id="cli-edit-vei-cor-${v.id}" value="${v.cor || ''}" class="w-full border border-gray-200 rounded px-2 py-1.5 text-xs focus:border-blue-500 outline-none font-medium text-gray-800">
+                            <input type="text" id="cli-edit-vei-cor-${vIdHtml}" value="${corVeiEsc}" class="w-full border border-gray-200 rounded px-2 py-1.5 text-xs focus:border-blue-500 outline-none font-medium text-gray-800">
                         </div>
                         <div class="col-span-4">
                             <label class="block text-[10px] text-gray-500 uppercase font-bold mb-0.5">Ano</label>
-                            <input type="text" id="cli-edit-vei-ano-${v.id}" value="${v.ano || ''}" class="w-full border border-gray-200 rounded px-2 py-1.5 text-xs focus:border-blue-500 outline-none font-medium text-gray-800">
+                            <input type="text" id="cli-edit-vei-ano-${vIdHtml}" value="${anoVeiEsc}" class="w-full border border-gray-200 rounded px-2 py-1.5 text-xs focus:border-blue-500 outline-none font-medium text-gray-800">
                         </div>
                         <div class="col-span-4 flex justify-end gap-1">
-                            <button type="button" onclick="atualizarVeiculoMini('${v.id}')" id="btn-salvar-vei-${v.id}" class="bg-blue-50 text-blue-600 hover:bg-blue-100 px-2 py-1.5 rounded transition-colors flex-1 flex justify-center items-center gap-1 border border-blue-100" title="Salvar Alterações">
+                            <button type="button" onclick="atualizarVeiculoMini('${vIdJs}')" id="btn-salvar-vei-${vIdHtml}" class="bg-blue-50 text-blue-600 hover:bg-blue-100 px-2 py-1.5 rounded transition-colors flex-1 flex justify-center items-center gap-1 border border-blue-100" title="Salvar Alterações">
                                 <i class="ph ph-check font-bold text-sm"></i>
                             </button>
-                            <button type="button" onclick="deletarVeiculoMini('${v.id}', '${clienteNome}')" class="bg-red-50 text-red-600 hover:bg-red-100 px-2 py-1.5 rounded transition-colors flex justify-center items-center border border-red-100 w-10" title="Excluir Veículo">
+                            <button type="button" onclick="deletarVeiculoMini('${vIdJs}', '${cliNomeJs}')" class="bg-red-50 text-red-600 hover:bg-red-100 px-2 py-1.5 rounded transition-colors flex justify-center items-center border border-red-100 w-10" title="Excluir Veículo">
                                 <i class="ph ph-trash font-bold text-sm"></i>
                             </button>
                         </div>
@@ -217,10 +262,21 @@ async function deletarVeiculoMini(id, clienteNome) {
 async function salvarCliente(event) {
     event.preventDefault();
 
+    // VALIDAÇÃO RIGOROSA DO TELEFONE
+    const telefoneInput = document.getElementById('cli-telefone');
+    const telefoneVal = telefoneInput.value;
+    const apenasNumeros = telefoneVal.replace(/\D/g, ''); // Limpa formatação
+
+    if (apenasNumeros.length !== 11) {
+        alert("Por favor, preencha o telefone corretamente contendo exatos 11 números (DDD + 9 dígitos).\nExemplo: (11) 99999-9999");
+        telefoneInput.focus();
+        return; // BLOQUEIA O SALVAMENTO SE NÃO TIVER 11 DÍGITOS
+    }
+
     const nomeNovo = document.getElementById('cli-nome').value.trim();
     const cliente = {
         nome: nomeNovo,
-        telefone: document.getElementById('cli-telefone').value,
+        telefone: telefoneVal,
         email: document.getElementById('cli-email').value,
         endereco: document.getElementById('cli-endereco').value,
         apagado: 'N'
@@ -233,6 +289,32 @@ async function salvarCliente(event) {
             await supabaseClient.from('veiculos').update({ cliente_nome: nomeNovo }).eq('cliente_nome', nomeEditClienteAntigo);
             await supabaseClient.from('agendamentos').update({ cliente_nome: nomeNovo }).eq('cliente_nome', nomeEditClienteAntigo);
             await supabaseClient.from('financeiro').update({ cliente: nomeNovo }).eq('cliente', nomeEditClienteAntigo);
+        }
+
+        // Salva automaticamente quaisquer alterações feitas nos veículos vinculados (categoria, modelo, cor, ano)
+        const cardsVeiculos = document.querySelectorAll('#cli-lista-veiculos .cli-veiculo-card[data-veiculo-id]');
+        for (const card of cardsVeiculos) {
+            const vId = card.getAttribute('data-veiculo-id');
+            const nomeAntigoVei = card.getAttribute('data-veiculo-nome-antigo') || '';
+            const vNome = (document.getElementById(`cli-edit-vei-nome-${vId}`)?.value || '').trim();
+            const vCategoria = document.getElementById(`cli-edit-vei-categoria-${vId}`)?.value || 'Hatch/Sedan';
+            const vCor = (document.getElementById(`cli-edit-vei-cor-${vId}`)?.value || '').trim();
+            const vAno = (document.getElementById(`cli-edit-vei-ano-${vId}`)?.value || '').trim();
+
+            if (vId && vNome) {
+                await supabaseClient
+                    .from('veiculos')
+                    .update({ nome: vNome, categoria: vCategoria, cor: vCor, ano: vAno })
+                    .eq('id', vId);
+
+                if (nomeAntigoVei && nomeAntigoVei !== vNome) {
+                    await supabaseClient
+                        .from('agendamentos')
+                        .update({ veiculo: vNome })
+                        .eq('cliente_nome', nomeNovo)
+                        .eq('veiculo', nomeAntigoVei);
+                }
+            }
         }
 
         const novoVeiModelo = document.getElementById('cli-veiculo-modelo').value.trim();
@@ -333,13 +415,13 @@ async function carregarHistoricoCliente(clienteNome) {
                 <div class="flex justify-between items-center p-4 bg-white border border-gray-100 rounded-xl shadow-sm mb-3">
                     <div>
                         <div class="flex items-center gap-2 mb-1">
-                            <span class="text-sm font-bold text-gray-900">${dataFormatada}</span>
-                            <span class="text-xs text-gray-400 font-medium">${ag.horario.substring(0,5)}</span>
+                            <span class="text-sm font-bold text-gray-900">${escapeHtml(dataFormatada)}</span>
+                            <span class="text-xs text-gray-400 font-medium">${escapeHtml((ag.horario || '--:--').substring(0,5))}</span>
                         </div>
-                        <p class="text-sm font-bold text-gray-700">${ag.descricao}</p>
-                        <p class="text-xs text-gray-500 mt-1"><i class="ph ph-car text-gray-400"></i> ${ag.veiculo || 'Sem veículo'} &nbsp;|&nbsp; R$ ${parseFloat(ag.valor_total).toFixed(2).replace('.', ',')}</p>
+                        <p class="text-sm font-bold text-gray-700">${escapeHtml(ag.descricao || '-')}</p>
+                        <p class="text-xs text-gray-500 mt-1"><i class="ph ph-car text-gray-400"></i> ${escapeHtml(ag.veiculo || 'Sem veículo')} &nbsp;|&nbsp; ${formatarNumeroParaMoeda(ag.valor_total || 0)}</p>
                     </div>
-                    <span class="px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider ${badgeClass}">${ag.status}</span>
+                    <span class="px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider ${badgeClass}">${escapeHtml(ag.status || '')}</span>
                 </div>
             `;
         });
