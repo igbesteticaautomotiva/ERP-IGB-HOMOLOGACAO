@@ -77,16 +77,16 @@ function renderTabelaServicos(data) {
         // A coluna "Duração" não é mais preenchida na tabela
         tbody.innerHTML += `
             <tr class="border-b border-gray-100 bg-white hover:bg-gray-50 transition-colors">
-                <td class="py-4 px-6 font-bold text-gray-900">${srv.nome}</td>
-                <td class="py-4 px-6 text-gray-600"><span class="bg-gray-100 text-gray-600 px-2 py-1 rounded text-xs font-bold tracking-wide">${srv.categoria || 'Não definida'}</span></td>
-                <td class="py-4 px-6 text-gray-600">${srv.descricao || '-'}</td>
+                <td class="py-4 px-6 font-bold text-gray-900">${escapeHtml(srv.nome)}</td>
+                <td class="py-4 px-6 text-gray-600"><span class="bg-gray-100 text-gray-600 px-2 py-1 rounded text-xs font-bold tracking-wide">${escapeHtml(srv.categoria || 'Não definida')}</span></td>
+                <td class="py-4 px-6 text-gray-600">${escapeHtml(srv.descricao || '-')}</td>
                 <td class="py-4 px-6 font-bold text-gray-900">R$ ${precoFormatado}</td>
                 <td class="py-4 px-6 text-center">
-                    <span class="px-2 py-1 rounded text-[10px] font-bold uppercase tracking-wider ${badgeStatus}">${srv.status}</span>
+                    <span class="px-2 py-1 rounded text-[10px] font-bold uppercase tracking-wider ${badgeStatus}">${escapeHtml(srv.status)}</span>
                 </td>
                 <td class="py-4 px-6 text-center whitespace-nowrap">
-                    <button onclick="editarServico('${srv.id}')" class="text-gray-400 hover:text-blue-600 mx-1 transition-colors" title="Editar"><i class="ph ph-pencil-simple text-xl"></i></button>
-                    <button onclick="deletarServico('${srv.id}')" class="text-gray-400 hover:text-red-600 mx-1 transition-colors" title="Apagar"><i class="ph ph-trash text-xl"></i></button>
+                    <button onclick="editarServico('${escapeJsAttr(srv.id)}')" class="text-gray-400 hover:text-blue-600 mx-1 transition-colors" title="Editar"><i class="ph ph-pencil-simple text-xl"></i></button>
+                    <button onclick="deletarServico('${escapeJsAttr(srv.id)}')" class="text-gray-400 hover:text-red-600 mx-1 transition-colors" title="Apagar"><i class="ph ph-trash text-xl"></i></button>
                 </td>
             </tr>
         `;
@@ -143,7 +143,8 @@ async function editarServico(id) {
         
         const selCat = document.getElementById('srv-categoria');
         if(!Array.from(selCat.options).some(opt => opt.value === data.categoria)) {
-            selCat.innerHTML += `<option value="${data.categoria}">${data.categoria}</option>`;
+            const catEsc = escapeHtml(data.categoria);
+            selCat.innerHTML += `<option value="${catEsc}">${catEsc}</option>`;
         }
         selCat.value = data.categoria || "Hatch/Sedan";
 
