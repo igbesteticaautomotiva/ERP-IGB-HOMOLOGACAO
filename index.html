@@ -5,6 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>IGB Estética Automotiva - ERP</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = { darkMode: 'class' };
+        (function () {
+            try {
+                if (localStorage.getItem('igb_theme') === 'dark') {
+                    document.documentElement.classList.add('dark');
+                }
+            } catch (e) {}
+        })();
+    </script>
     <script src="https://unpkg.com/@phosphor-icons/web"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
@@ -54,11 +64,18 @@
         <!-- Header -->
         <header class="h-20 bg-transparent flex justify-between items-center px-8 shrink-0 border-b border-gray-200 shadow-sm">
             <h1 id="page-title" class="text-2xl text-gray-800 tracking-wide">AGENDAMENTOS</h1>
-            <div class="flex items-center gap-4">
-                <div class="text-right">
+            <div class="flex items-center gap-3">
+                <div class="text-right mr-1">
                     <p id="header-data" class="text-gray-800 text-sm">Carregando...</p>
                     <p id="header-dia" class="text-gray-400 text-xs">...</p>
                 </div>
+
+                <!-- Botão Alternar Modo Claro / Escuro -->
+                <button type="button" id="btn-toggle-theme" onclick="toggleTema()" class="theme-toggle-btn" title="Alternar entre Modo Claro e Escuro" aria-label="Alternar tema">
+                    <i id="theme-toggle-icon" class="ph ph-moon text-lg"></i>
+                    <span id="theme-toggle-label">Escuro</span>
+                </button>
+
                 <div class="flex items-center gap-3 bg-white pl-3 pr-4 py-1.5 rounded-full shadow-sm border border-gray-100">
                     <div class="w-8 h-8 bg-gray-800 rounded-full flex items-center justify-center text-white text-sm">B</div>
                     <span class="text-gray-700 text-sm">Olá, Bruno</span>
@@ -125,6 +142,7 @@
 
         <!-- Serviços Area -->
         <div id="view-servicos" class="flex-1 overflow-hidden pt-4 px-6 pb-6 flex flex-col relative hidden">
+            
             <div class="flex gap-2 mb-2 shrink-0 overflow-x-auto pb-1 scrollbar-hide">
                 <button id="tab-srv-hatch" onclick="switchSrvTab('Hatch/Sedan')" class="px-6 py-2 rounded-lg bg-blue-600 text-white text-[11px] font-bold tracking-wider transition-colors shadow-sm whitespace-nowrap">HATCH / SEDAN</button>
                 <button id="tab-srv-suv" onclick="switchSrvTab('SUV/Caminhonete')" class="px-6 py-2 rounded-lg bg-gray-200 text-gray-600 hover:bg-gray-300 text-[11px] font-bold tracking-wider transition-colors shadow-sm whitespace-nowrap">SUV / CAMINHONETE</button>
@@ -162,14 +180,20 @@
             
             <div id="agen-cards-wrapper" class="flex flex-col shrink-0">
                 <div class="flex justify-between items-end mb-2 shrink-0">
-                    <h3 class="text-gray-500 text-xs font-bold uppercase tracking-wider">Resumo do Período</h3>
+                    <div class="flex items-center gap-2">
+                        <h3 class="text-gray-500 text-xs font-bold uppercase tracking-wider">Resumo do Período</h3>
+                        <button type="button" id="badge-filtro-card-ativo" onclick="limparFiltroCardAgendamento()" class="hidden text-[10px] bg-blue-600 text-white hover:bg-blue-700 px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-sm font-bold transition-colors" title="Clique para voltar à visualização por dia">
+                            <span id="texto-filtro-card-ativo">Filtrando</span>
+                            <i class="ph ph-x text-xs"></i>
+                        </button>
+                    </div>
                     <button onclick="abrirModalFiltroCards()" class="text-xs bg-white border border-gray-200 text-gray-600 hover:bg-gray-50 px-3 py-1 rounded-lg flex items-center gap-2 shadow-sm font-bold transition-colors">
                         <i class="ph ph-calendar-blank text-sm"></i> <span id="label-periodo-cards">Mês Atual</span> <i class="ph ph-caret-down"></i>
                     </button>
                 </div>
 
                 <div class="grid grid-cols-4 gap-4 mb-4 shrink-0">
-                    <div class="bg-[#eaeffc] rounded-xl px-3 py-2 shadow-sm border border-blue-100 flex items-center gap-3 h-[65px]">
+                    <div id="card-wrap-total" onclick="filtrarPorCardAgendamento('todos')" title="Clique para listar todos os agendamentos do período" class="bg-[#eaeffc] rounded-xl px-3 py-2 shadow-sm border border-blue-100 flex items-center gap-3 h-[65px] cursor-pointer hover:brightness-95 transition-all select-none">
                         <div class="w-10 h-10 rounded-lg bg-[#6185eb] flex items-center justify-center text-white shrink-0 shadow-sm">
                             <i class="ph ph-calendar-blank text-xl"></i>
                         </div>
@@ -179,7 +203,7 @@
                         </div>
                     </div>
                     
-                    <div class="bg-[#fcf8e3] rounded-xl px-3 py-2 shadow-sm border border-yellow-100 flex items-center gap-3 h-[65px]">
+                    <div id="card-wrap-andamento" onclick="filtrarPorCardAgendamento('Em Andamento')" title="Clique para listar agendamentos Em Andamento no período" class="bg-[#fcf8e3] rounded-xl px-3 py-2 shadow-sm border border-yellow-100 flex items-center gap-3 h-[65px] cursor-pointer hover:brightness-95 transition-all select-none">
                         <div class="w-10 h-10 rounded-lg bg-[#c0ca33] flex items-center justify-center text-gray-800 shrink-0 shadow-sm">
                             <i class="ph ph-clock text-xl"></i>
                         </div>
@@ -189,7 +213,7 @@
                         </div>
                     </div>
                     
-                    <div class="bg-[#ebf8ee] rounded-xl px-3 py-2 shadow-sm border border-green-100 flex items-center gap-3 h-[65px]">
+                    <div id="card-wrap-finalizado" onclick="filtrarPorCardAgendamento('Finalizado')" title="Clique para listar agendamentos Finalizados no período" class="bg-[#ebf8ee] rounded-xl px-3 py-2 shadow-sm border border-green-100 flex items-center gap-3 h-[65px] cursor-pointer hover:brightness-95 transition-all select-none">
                         <div class="w-10 h-10 rounded-lg bg-[#4ade80] flex items-center justify-center text-gray-800 shrink-0 shadow-sm">
                             <i class="ph ph-check text-xl"></i>
                         </div>
@@ -199,7 +223,7 @@
                         </div>
                     </div>
                     
-                    <div class="bg-[#faeaea] rounded-xl px-3 py-2 shadow-sm border border-red-100 flex items-center gap-3 h-[65px]">
+                    <div id="card-wrap-cancelado" onclick="filtrarPorCardAgendamento('Cancelado')" title="Clique para listar agendamentos Cancelados no período" class="bg-[#faeaea] rounded-xl px-3 py-2 shadow-sm border border-red-100 flex items-center gap-3 h-[65px] cursor-pointer hover:brightness-95 transition-all select-none">
                         <div class="w-10 h-10 rounded-lg bg-[#b95756] flex items-center justify-center text-white shrink-0 shadow-sm">
                             <i class="ph ph-x text-xl"></i>
                         </div>
@@ -224,7 +248,7 @@
                     <button onclick="openModalAgendamentoMaster()" class="text-white flex items-center gap-2 hover:text-gray-300 transition-colors text-sm"><i class="ph ph-plus font-bold"></i> NOVO</button>
                 </div>
                 <div class="flex-1 flex items-center bg-gray-800 rounded-lg px-4 py-2">
-                    <input type="text" id="pesquisa-agendamentos" placeholder="Pesquisar agendamento/orçamento..." class="bg-transparent border-none outline-none text-gray-300 w-full text-sm placeholder-gray-500" oninput="pesquisarAgendamentos()">
+                    <input type="text" id="pesquisa-agendamentos" autocomplete="off" placeholder="Pesquisar agendamento/orçamento..." class="bg-transparent border-none outline-none text-gray-300 w-full text-sm placeholder-gray-500" oninput="pesquisarAgendamentos()">
                     <i class="ph ph-magnifying-glass text-gray-400"></i>
                 </div>
                 <div class="flex items-center gap-3 px-4 border-l border-gray-700 h-full text-white">
@@ -243,7 +267,7 @@
                 <div class="overflow-y-auto flex-1">
                     <table class="w-full text-left border-collapse" id="tabela-agendamentos">
                         <thead class="sticky top-0 bg-gray-50 border-b border-gray-100 z-10 text-gray-600 text-[11px] uppercase">
-                            <tr><th class="py-4 px-4 w-32">HORÁRIO</th><th class="py-4 px-4">CLIENTE/VEÍCULO</th><th class="py-4 px-4">DESCRIÇÃO</th><th class="py-4 px-4">SERVIÇOS</th><th class="py-4 px-4 w-32">VALOR TOTAL</th><th class="py-4 px-4 w-32 text-center">STATUS</th><th class="py-4 px-4 w-24 text-center">AÇÕES</th></tr>
+                            <tr><th class="py-4 px-4 w-32">HORÁRIO</th><th class="py-4 px-4">CLIENTE/VEÍCULO</th><th class="py-4 px-4">DESCRIÇÃO</th><th class="py-4 px-4">SERVIÇOS</th><th class="py-4 px-4 w-32">VALOR TOTAL</th><th class="py-4 px-4 w-32 text-center">STATUS</th><th class="py-4 px-4 w-32 text-center">AÇÕES</th></tr>
                         </thead>
                         <tbody id="tabela-agendamentos-body" class="text-sm text-gray-700 bg-white"></tbody>
                     </table>
@@ -256,7 +280,7 @@
             </div>
 
             <!-- CONTAINER EXCLUSIVO DE ORÇAMENTOS -->
-            <div id="container-agen-orcamentos" class="hidden bg-white rounded-xl flex-1 flex flex-col shadow-sm border border-gray-100 overflow-hidden">
+            <div id="container-agen-orcamentos" class="hidden bg-white rounded-xl flex-1 flex-col shadow-sm border border-gray-100 overflow-hidden">
                 <div class="overflow-y-auto flex-1">
                     <table class="w-full text-left border-collapse" id="tabela-orcamentos">
                         <thead class="sticky top-0 bg-gray-50 border-b border-gray-100 z-10 text-gray-600 text-[11px] uppercase">
@@ -306,7 +330,7 @@
     <!-- MODAIS 100% COMPLETOS                        -->
     <!-- ============================================ -->
 
-    <!-- Modal Cliente (Mantido com Categoria) -->
+    <!-- Modal Cliente -->
     <div id="modal-cliente" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden z-[100] flex items-center justify-center">
         <div class="bg-white rounded-2xl w-full max-w-2xl shadow-xl overflow-hidden relative max-h-[90vh] flex flex-col">
             <div class="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50 rounded-t-xl shrink-0">
@@ -329,7 +353,7 @@
                         <div>
                             <label class="block text-xs text-gray-500 mb-1">Telefone *</label>
                             <div class="flex gap-2">
-                                <input type="text" id="cli-telefone" placeholder="(00) 00000-0000" maxlength="15" required class="flex-1 border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:border-gray-900 outline-none">
+                                <input type="text" id="cli-telefone" placeholder="(00) 00000-0000" maxlength="15" oninput="mascaraTelefone(this)" required class="flex-1 border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:border-gray-900 outline-none">
                                 <button type="button" onclick="chamarWhatsappModal()" title="Chamar no WhatsApp" class="w-11 bg-green-50 text-green-600 border border-green-200 rounded-lg flex items-center justify-center hover:bg-green-100 transition-colors"><i class="ph ph-whatsapp-logo text-xl"></i></button>
                             </div>
                         </div>
@@ -339,7 +363,7 @@
                         </div>
                         <div class="col-span-2">
                             <label class="block text-xs text-gray-500 mb-1">Endereço</label>
-                            <input type="text" id="cli-endereco" maxlength="60" class="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:border-gray-900 outline-none">
+                            <input type="text" id="cli-endereco" maxlength="150" class="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:border-gray-900 outline-none">
                         </div>
                         
                         <div id="cli-veiculos-cadastrados-container" class="col-span-2 hidden mt-2">
@@ -368,7 +392,7 @@
                                     <option value="Moto Média Cilindrada">Moto Média Cilindrada</option>
                                     <option value="Moto Alta Cilindrada">Moto Alta Cilindrada</option>
                                     <option value="Biz">Biz</option>
-                                    <option value="Outros">Outros</option>
+                                    <option value="Geral">Geral</option>
                                 </select>
                             </div>
                             <div class="col-span-2">
@@ -413,13 +437,15 @@
                         <label class="block text-xs text-gray-500 mb-1">Descrição *</label>
                         <input type="text" id="fin-descricao" required class="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:border-gray-900 outline-none">
                     </div>
+                    
                     <div>
                         <label class="block text-xs text-gray-500 mb-1">Cliente / Fornecedor</label>
                         <input type="text" id="fin-cliente" class="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:border-gray-900 outline-none">
                     </div>
+                    
                     <div>
                         <label class="block text-xs text-gray-500 mb-1">Tipo / Categoria</label>
-                        <select id="fin-categoria" class="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:border-gray-900 outline-none bg-white">
+                        <select id="fin-categoria" onchange="toggleServicosPorCategoriaFinanceiro()" class="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:border-gray-900 outline-none bg-white">
                             <option value="Avulso">Avulso</option>
                             <option value="Agendamento">Agendamento</option>
                             <option value="Fixo">Fixo</option>
@@ -428,9 +454,24 @@
                         </select>
                     </div>
 
-                    <div id="fin-servicos-container" class="col-span-2 hidden mb-2">
-                        <label class="block text-xs text-gray-500 mb-1">Serviços Vinculados ao Agendamento</label>
-                        <div id="fin-lista-servicos" class="flex flex-wrap gap-2 p-3 bg-gray-50 border border-gray-200 rounded-lg"></div>
+                    <div id="fin-servicos-container" class="col-span-2 hidden mb-1">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                            <label class="block text-xs text-gray-500">Serviços e Categoria do Veículo</label>
+                            <select id="fin-servicos-categoria" onchange="carregarServicosFinanceiro(this.value)" class="border border-gray-200 rounded-md px-2.5 py-1 text-xs focus:border-gray-900 outline-none bg-white font-bold text-gray-700">
+                                <option value="">Selecionar categoria...</option>
+                                <option value="Hatch/Sedan">Hatch / Sedan</option>
+                                <option value="SUV/Caminhonete">SUV / Caminhonete</option>
+                                <option value="Moto Baixa Cilindrada">Moto Baixa Cilindrada</option>
+                                <option value="Moto Média Cilindrada">Moto Média Cilindrada</option>
+                                <option value="Moto Alta Cilindrada">Moto Alta Cilindrada</option>
+                                <option value="Biz">Biz</option>
+                                <option value="Geral">Geral</option>
+                            </select>
+                        </div>
+                        <div id="fin-servicos-selecionados-resumo" class="hidden flex flex-wrap gap-1.5 mb-2"></div>
+                        <div id="fin-lista-servicos" class="flex flex-wrap gap-2 max-h-32 overflow-y-auto p-3 bg-gray-50 border border-gray-200 rounded-lg">
+                            <span class="text-xs text-gray-400">Selecione uma categoria acima para incluir serviços neste lançamento.</span>
+                        </div>
                     </div>
 
                     <div>
@@ -490,7 +531,7 @@
         </div>
     </div>
 
-    <!-- Modal Agendamento Oficial (AQUI ACONTECE A MÁGICA DE NÃO EXIBIR SERVIÇOS ANTES DO VEÍCULO) -->
+    <!-- Modal Agendamento Oficial -->
     <div id="modal-agendamento" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden z-[100] flex items-center justify-center">
         <div class="bg-white rounded-2xl w-full max-w-2xl shadow-xl overflow-hidden relative max-h-[90vh] flex flex-col">
             <div class="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50 rounded-t-xl shrink-0">
@@ -523,7 +564,6 @@
                     </div>
                     <div>
                         <label class="block text-xs text-gray-500 mb-1">Veículo *</label>
-                        <!-- O onChange aqui aciona a mágica de carregar serviços pela categoria -->
                         <select id="agen-veiculo" required class="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:border-gray-900 outline-none bg-white">
                             <option value="" selected>Selecione o cliente primeiro...</option>
                         </select>
@@ -532,7 +572,6 @@
                     <div class="col-span-2">
                         <label class="block text-xs text-gray-500 mb-2">Serviços Disponíveis para este Veículo</label>
                         <div id="agen-servicos-container" class="flex flex-wrap gap-2 max-h-32 overflow-y-auto p-3 border border-gray-200 rounded-lg bg-gray-50">
-                            <!-- Inicia pedindo o veículo -->
                             <span class="text-xs text-gray-400 font-bold">Selecione o veículo acima para listar os serviços corretos.</span>
                         </div>
                     </div>
@@ -586,7 +625,7 @@
                         </div>
                         <div>
                             <label class="block text-xs text-gray-500 mb-1">Telefone (WhatsApp)</label>
-                            <input type="text" id="orc-telefone" placeholder="(00) 00000-0000" class="w-full border border-gray-200 rounded-lg px-4 py-2 text-sm focus:border-purple-500 outline-none">
+                            <input type="text" id="orc-telefone" maxlength="15" placeholder="(00) 00000-0000" class="w-full border border-gray-200 rounded-lg px-4 py-2 text-sm focus:border-purple-500 outline-none">
                         </div>
                     </div>
                     
@@ -725,71 +764,75 @@
         </div>
     </div>
 
-    <!-- Modal Veículo -->
+    <!-- Modal Veículo (ATUALIZADO COM ABAS) -->
     <div id="modal-veiculo" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden z-[100] flex items-center justify-center">
         <div class="bg-white rounded-2xl w-full max-w-2xl shadow-xl overflow-hidden relative max-h-[90vh] flex flex-col">
             <div class="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50 rounded-t-xl shrink-0">
                 <h2 class="text-xl text-gray-800 flex items-center gap-2"><i class="ph ph-car text-2xl text-blue-600"></i> Cadastro de Veículo</h2>
                 <button onclick="closeModalVeiculo()" class="text-gray-400 hover:text-gray-600 transition-colors"><i class="ph ph-x text-2xl"></i></button>
             </div>
-            <form id="form-veiculo" class="p-6 space-y-4 overflow-y-auto flex-1" onsubmit="salvarVeiculo(event)">
-                <div class="grid grid-cols-2 gap-4">
-                    
-                    <div class="col-span-2">
-                        <label class="block text-xs text-gray-500 mb-1">Categoria do Veículo *</label>
-                        <select id="vei-categoria" required class="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:border-gray-900 outline-none bg-white font-bold text-gray-700">
-                            <option value="Hatch/Sedan">Hatch / Sedan</option>
-                            <option value="SUV/Caminhonete">SUV / Caminhonete</option>
-                            <option value="Moto Baixa Cilindrada">Moto Baixa Cilindrada</option>
-                            <option value="Moto Média Cilindrada">Moto Média Cilindrada</option>
-                            <option value="Moto Alta Cilindrada">Moto Alta Cilindrada</option>
-                            <option value="Biz">Biz</option>
-                            <option value="Outros">Outros</option>
-                        </select>
-                    </div>
+            
+            <!-- ABAS DO VEÍCULO -->
+            <div id="vei-tabs-nav" class="flex px-6 border-b border-gray-100 bg-gray-50 hidden shrink-0">
+                <button type="button" onclick="switchVeiTab('dados')" id="tab-vei-btn-dados" class="px-4 py-3 text-sm font-bold text-blue-600 border-b-2 border-blue-600">Dados do Veículo</button>
+                <button type="button" onclick="switchVeiTab('historico')" id="tab-vei-btn-historico" class="px-4 py-3 text-sm font-bold text-gray-500 hover:text-gray-700 border-b-2 border-transparent">Histórico de Agendamentos</button>
+            </div>
 
-                    <div class="col-span-2">
-                        <label class="block text-xs text-gray-500 mb-1">Modelo do Veículo *</label>
-                        <input type="text" id="vei-nome" required placeholder="Ex: Hyundai Veloster" class="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:border-gray-900 outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-xs text-gray-500 mb-1">Cliente *</label>
-                        <select id="vei-cliente-nome" required class="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:border-gray-900 outline-none bg-white" onchange="preencherTelefoneClienteVeiculo()">
-                            <option value="" disabled selected>Selecione um cliente...</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs text-gray-500 mb-1">Telefone do Cliente</label>
-                        <input type="text" id="vei-cliente-telefone" placeholder="(00) 00000-0000" maxlength="15" class="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:border-gray-900 outline-none bg-gray-50">
-                    </div>
-                    <div>
-                        <label class="block text-xs text-gray-500 mb-1">Cor</label>
-                        <input type="text" id="vei-cor" placeholder="Ex: Cinza" class="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:border-gray-900 outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-xs text-gray-500 mb-1">Ano</label>
-                        <input type="text" id="vei-ano" placeholder="Ex: 2013" class="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:border-gray-900 outline-none">
-                    </div>
-                    <div class="col-span-2 border-t border-gray-100 pt-4 mt-2">
-                        <h4 class="text-sm font-bold text-gray-700 mb-3">Histórico Automático</h4>
-                    </div>
-                    <div>
-                        <label class="block text-xs text-gray-500 mb-1">Último Serviço Realizado</label>
-                        <input type="text" id="vei-ultimo-nome" placeholder="Preenchido ao finalizar agenda" class="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm outline-none bg-gray-50 text-gray-500 cursor-not-allowed" readonly>
-                    </div>
-                    <div>
-                        <label class="block text-xs text-gray-500 mb-1">Data do Último Serviço</label>
-                        <input type="date" id="vei-ultimo-data" class="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm outline-none bg-gray-50 text-gray-500 cursor-not-allowed" readonly>
-                    </div>
-                    <div class="col-span-2">
-                        <label class="block text-xs text-gray-500 mb-1">Status</label>
-                        <select id="vei-status" class="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:border-gray-900 outline-none bg-white font-bold text-gray-700">
-                            <option value="Ativo">Ativo</option>
-                            <option value="Inativo">Inativo</option>
-                        </select>
+            <form id="form-veiculo" class="flex flex-col flex-1 overflow-hidden" onsubmit="salvarVeiculo(event)">
+                
+                <!-- ABA 1: DADOS DO VEÍCULO -->
+                <div id="tab-vei-dados" class="p-6 space-y-4 overflow-y-auto flex-1 block">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="col-span-2">
+                            <label class="block text-xs text-gray-500 mb-1">Categoria do Veículo *</label>
+                            <select id="vei-categoria" required class="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:border-gray-900 outline-none bg-white font-bold text-gray-700">
+                                <option value="Hatch/Sedan">Hatch / Sedan</option>
+                                <option value="SUV/Caminhonete">SUV / Caminhonete</option>
+                                <option value="Moto Baixa Cilindrada">Moto Baixa Cilindrada</option>
+                                <option value="Moto Média Cilindrada">Moto Média Cilindrada</option>
+                                <option value="Moto Alta Cilindrada">Moto Alta Cilindrada</option>
+                                <option value="Biz">Biz</option>
+                                <option value="Geral">Geral</option>
+                            </select>
+                        </div>
+                        <div class="col-span-2">
+                            <label class="block text-xs text-gray-500 mb-1">Modelo do Veículo *</label>
+                            <input type="text" id="vei-nome" required placeholder="Ex: Hyundai Veloster" class="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:border-gray-900 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-500 mb-1">Cliente *</label>
+                            <select id="vei-cliente-nome" required class="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:border-gray-900 outline-none bg-white" onchange="preencherTelefoneClienteVeiculo()">
+                                <option value="" disabled selected>Selecione um cliente...</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-500 mb-1">Telefone do Cliente</label>
+                            <input type="text" id="vei-cliente-telefone" placeholder="(00) 00000-0000" maxlength="15" class="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:border-gray-900 outline-none bg-gray-50">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-500 mb-1">Cor</label>
+                            <input type="text" id="vei-cor" placeholder="Ex: Cinza" class="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:border-gray-900 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-500 mb-1">Ano</label>
+                            <input type="text" id="vei-ano" placeholder="Ex: 2013" class="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:border-gray-900 outline-none">
+                        </div>
+                        <div class="col-span-2">
+                            <label class="block text-xs text-gray-500 mb-1">Status</label>
+                            <select id="vei-status" class="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:border-gray-900 outline-none bg-white font-bold text-gray-700">
+                                <option value="Ativo">Ativo</option>
+                                <option value="Inativo">Inativo</option>
+                            </select>
+                        </div>
                     </div>
                 </div>
-                <div class="pt-4 flex justify-end gap-3 border-t border-gray-100 mt-6">
+
+                <!-- ABA 2: HISTÓRICO DE AGENDAMENTOS -->
+                <div id="tab-vei-historico" class="p-6 space-y-4 overflow-y-auto flex-1 hidden bg-gray-50">
+                    <div id="vei-lista-agendamentos" class="space-y-3"></div>
+                </div>
+
+                <div class="p-4 flex justify-end gap-3 border-t border-gray-100 bg-white shrink-0">
                     <button type="button" onclick="closeModalVeiculo()" class="px-6 py-2.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 text-sm">Cancelar</button>
                     <button type="submit" class="px-6 py-2.5 rounded-lg bg-gray-900 text-white hover:bg-black text-sm">Salvar Veículo</button>
                 </div>
@@ -797,52 +840,190 @@
         </div>
     </div>
 
-    <!-- MODAL DO RECIBO FINANCEIRO -->
+    <!-- MODAL DO RECIBO (FINANCEIRO, AGENDAMENTOS & ORÇAMENTOS - PERSONALIZÁVEL E EDITÁVEL) -->
     <div id="modal-recibo" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden z-[110] flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl w-full max-w-md shadow-xl overflow-hidden relative flex flex-col max-h-[90vh]">
+        <div class="bg-white rounded-2xl w-full max-w-4xl shadow-xl overflow-hidden relative flex flex-col max-h-[92vh]">
             <div class="p-4 border-b border-gray-100 flex justify-between items-center bg-gray-50 shrink-0">
-                <h2 class="text-lg text-gray-800 flex items-center gap-2 font-bold"><i class="ph ph-receipt text-xl text-green-600"></i> Recibo</h2>
+                <h2 class="text-lg text-gray-800 flex items-center gap-2 font-bold"><i class="ph ph-receipt text-xl text-green-600"></i> Recibo Personalizável</h2>
                 <button onclick="fecharRecibo()" class="text-gray-400 hover:text-gray-600 transition-colors"><i class="ph ph-x text-xl"></i></button>
             </div>
             
-            <div class="p-6 bg-gray-100 flex-1 overflow-y-auto flex justify-center items-start">
-                <div id="recibo-content" class="bg-white p-8 border border-gray-200 shadow-sm w-full shrink-0 h-fit" style="width: 100%; max-width: 400px; font-family: sans-serif; color: #333;">
-                    <div class="text-center mb-6 border-b border-gray-200 pb-4 flex flex-col items-center">
-                        <div class="bg-[#0a0a0a] p-3 rounded-lg w-32 mb-4 flex justify-center">
-                            <img src="img/igblogo.png" alt="Logo IGB Estética Automotiva" class="w-full h-auto object-contain">
+            <div class="flex-1 overflow-y-auto md:overflow-hidden flex flex-col md:flex-row">
+                <!-- PAINEL DE SELEÇÃO E EDIÇÃO DE CAMPOS (NÃO SAI NO PNG) -->
+                <div class="w-full md:w-80 bg-white border-b md:border-b-0 md:border-r border-gray-200 p-4 md:overflow-y-auto shrink-0">
+                    <div class="flex items-center justify-between mb-3 pb-2 border-b border-gray-100">
+                        <span class="text-xs font-bold uppercase tracking-wider text-gray-600 flex items-center gap-1.5">
+                            <i class="ph ph-sliders text-base text-green-600"></i> Campos do Recibo
+                        </span>
+                        <div class="flex gap-2">
+                            <button type="button" onclick="selecionarTodosCamposRecibo()" class="text-[11px] font-bold text-blue-600 hover:underline">Todos</button>
+                            <span class="text-gray-300 text-[11px]">|</span>
+                            <button type="button" onclick="resetarPadraoCamposRecibo()" class="text-[11px] font-bold text-gray-500 hover:underline">Padrão</button>
                         </div>
-                        <h1 class="text-xl font-bold text-gray-900" id="rec-titulo">RECIBO DE PAGAMENTO</h1>
                     </div>
-                    
-                    <div class="space-y-4 text-sm">
-                        <div class="flex justify-between border-b border-dashed border-gray-200 pb-2">
-                            <span class="text-gray-500" id="label-rec-valor">Valor Recebido:</span>
-                            <span class="font-bold text-xl text-gray-900" id="rec-valor">R$ 0,00</span>
+
+                    <div class="space-y-2 text-xs text-gray-700">
+                        <div class="p-1.5 rounded-lg bg-gray-50/70 border border-gray-100 space-y-1.5">
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" class="chk-recibo-campo rounded border-gray-300 text-green-600 focus:ring-green-500" data-campo="cabecalho" checked onchange="atualizarVisibilidadeCamposRecibo()">
+                                <span class="font-medium">Logo e Título</span>
+                            </label>
+                            <input type="text" id="input-rec-titulo" maxlength="50" placeholder="RECIBO DE PAGAMENTO" oninput="atualizarCampoTextoRecibo('titulo', this.value)" class="w-full border border-gray-200 rounded-md px-2.5 py-1.5 text-xs bg-white focus:border-green-600 outline-none">
                         </div>
-                        <div>
-                            <span class="text-gray-500 block mb-1" id="label-rec-cliente">Recebemos de:</span>
-                            <span class="font-bold text-gray-800" id="rec-cliente">-</span>
+
+                        <div class="p-1.5 rounded-lg bg-gray-50/70 border border-gray-100 space-y-1.5">
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" class="chk-recibo-campo rounded border-gray-300 text-green-600 focus:ring-green-500" data-campo="valor" checked onchange="atualizarVisibilidadeCamposRecibo()">
+                                <span class="font-medium">Valor Total</span>
+                            </label>
+                            <input type="text" id="input-rec-valor" placeholder="R$ 0,00" oninput="atualizarCampoTextoRecibo('valor', this.value)" class="w-full border border-gray-200 rounded-md px-2.5 py-1.5 text-xs bg-white focus:border-green-600 outline-none">
                         </div>
-                        <div>
-                            <span class="text-gray-500 block mb-1">Referente a:</span>
-                            <span class="font-medium text-gray-800" id="rec-descricao">-</span>
+
+                        <div class="p-1.5 rounded-lg bg-gray-50/70 border border-gray-100 space-y-1.5">
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" class="chk-recibo-campo rounded border-gray-300 text-green-600 focus:ring-green-500" data-campo="cliente" checked onchange="atualizarVisibilidadeCamposRecibo()">
+                                <span class="font-medium">Cliente / Fornecedor</span>
+                            </label>
+                            <input type="text" id="input-rec-cliente" maxlength="80" placeholder="Nome do cliente ou fornecedor" oninput="atualizarCampoTextoRecibo('cliente', this.value)" class="w-full border border-gray-200 rounded-md px-2.5 py-1.5 text-xs bg-white focus:border-green-600 outline-none">
                         </div>
-                        <div id="rec-linha-servicos" class="hidden">
-                            <span class="text-gray-500 block mb-1">Serviços Inclusos:</span>
-                            <span class="font-medium text-gray-800" id="rec-servicos">-</span>
+
+                        <div class="p-1.5 rounded-lg bg-gray-50/70 border border-gray-100 space-y-1.5" id="lbl-chk-rec-veiculo">
+                            <label class="flex items-center justify-between gap-2 cursor-pointer">
+                                <span class="flex items-center gap-2">
+                                    <input type="checkbox" class="chk-recibo-campo rounded border-gray-300 text-green-600 focus:ring-green-500" data-campo="veiculo" checked onchange="atualizarVisibilidadeCamposRecibo()">
+                                    <span class="font-medium">Veículo</span>
+                                </span>
+                                <span id="tag-sem-veiculo" class="hidden text-[10px] text-gray-400 italic">Opcional</span>
+                            </label>
+                            <input type="text" id="input-rec-veiculo" maxlength="80" placeholder="Ex: Civic | Preto | 2020" oninput="atualizarCampoTextoRecibo('veiculo', this.value)" class="w-full border border-gray-200 rounded-md px-2.5 py-1.5 text-xs bg-white focus:border-green-600 outline-none">
                         </div>
-                        <div>
-                            <span class="text-gray-500 block mb-1">Forma de Pagamento:</span>
-                            <span class="font-medium text-gray-800" id="rec-forma">-</span>
+
+                        <div class="p-1.5 rounded-lg bg-gray-50/70 border border-gray-100 space-y-1.5">
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" class="chk-recibo-campo rounded border-gray-300 text-green-600 focus:ring-green-500" data-campo="placa" onchange="atualizarVisibilidadeCamposRecibo()">
+                                <span class="font-medium">Placa do Veículo</span>
+                            </label>
+                            <input type="text" id="input-rec-placa" maxlength="10" placeholder="Ex: ABC-1D23" oninput="atualizarCampoTextoRecibo('placa', this.value)" class="w-full border border-gray-200 rounded-md px-2.5 py-1.5 text-xs uppercase bg-white focus:border-green-600 outline-none">
                         </div>
-                        <div class="flex justify-between mt-6 pt-4 border-t border-gray-200">
-                            <span class="text-gray-500">Data de Emissão: <strong class="text-gray-800" id="rec-data">-</strong></span>
+
+                        <div class="p-1.5 rounded-lg bg-gray-50/70 border border-gray-100 space-y-1.5">
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" class="chk-recibo-campo rounded border-gray-300 text-green-600 focus:ring-green-500" data-campo="descricao" checked onchange="atualizarVisibilidadeCamposRecibo()">
+                                <span class="font-medium">Referente a (Descrição)</span>
+                            </label>
+                            <input type="text" id="input-rec-descricao" maxlength="120" placeholder="Descrição do serviço/pagamento" oninput="atualizarCampoTextoRecibo('descricao', this.value)" class="w-full border border-gray-200 rounded-md px-2.5 py-1.5 text-xs bg-white focus:border-green-600 outline-none">
+                        </div>
+
+                        <div class="p-1.5 rounded-lg bg-gray-50/70 border border-gray-100 space-y-1.5" id="lbl-chk-rec-servicos">
+                            <div class="flex items-center justify-between gap-2">
+                                <label class="flex items-center gap-2 cursor-pointer">
+                                    <input type="checkbox" class="chk-recibo-campo rounded border-gray-300 text-green-600 focus:ring-green-500" data-campo="servicos" checked onchange="atualizarVisibilidadeCamposRecibo()">
+                                    <span class="font-medium">Serviços Inclusos</span>
+                                </label>
+                                <button type="button" onclick="adicionarServicoRecibo()" class="text-[10px] font-bold text-green-600 hover:underline flex items-center gap-0.5"><i class="ph ph-plus"></i> Item</button>
+                            </div>
+                            <span id="tag-sem-servicos" class="hidden text-[10px] text-gray-400 italic block">Nenhum serviço adicionado</span>
+                            <div id="rec-editor-servicos" class="space-y-1.5"></div>
+                        </div>
+
+                        <div class="p-1.5 rounded-lg bg-gray-50/70 border border-gray-100 space-y-1.5">
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" class="chk-recibo-campo rounded border-gray-300 text-green-600 focus:ring-green-500" data-campo="forma" checked onchange="atualizarVisibilidadeCamposRecibo()">
+                                <span class="font-medium">Forma de Pagamento</span>
+                            </label>
+                            <input type="text" id="input-rec-forma" maxlength="60" placeholder="PIX, Cartão, Dinheiro..." oninput="atualizarCampoTextoRecibo('forma', this.value)" class="w-full border border-gray-200 rounded-md px-2.5 py-1.5 text-xs bg-white focus:border-green-600 outline-none">
+                        </div>
+
+                        <div class="p-1.5 rounded-lg bg-gray-50/70 border border-gray-100 space-y-1.5" id="lbl-chk-rec-agendamento">
+                            <label class="flex items-center justify-between gap-2 cursor-pointer">
+                                <span class="flex items-center gap-2">
+                                    <input type="checkbox" class="chk-recibo-campo rounded border-gray-300 text-green-600 focus:ring-green-500" data-campo="agendamento" checked onchange="atualizarVisibilidadeCamposRecibo()">
+                                    <span class="font-medium">Data / Horário</span>
+                                </span>
+                                <span id="tag-sem-agendamento" class="hidden text-[10px] text-gray-400 italic">Opcional</span>
+                            </label>
+                            <input type="text" id="input-rec-agendamento" maxlength="60" placeholder="Ex: 10/12/2026 às 14:00" oninput="atualizarCampoTextoRecibo('agendamento', this.value)" class="w-full border border-gray-200 rounded-md px-2.5 py-1.5 text-xs bg-white focus:border-green-600 outline-none">
+                        </div>
+
+                        <div class="p-1.5 rounded-lg bg-gray-50/70 border border-gray-100 space-y-1.5">
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" class="chk-recibo-campo rounded border-gray-300 text-green-600 focus:ring-green-500" data-campo="local" onchange="atualizarVisibilidadeCamposRecibo()">
+                                <span class="font-medium">Local</span>
+                            </label>
+                            <input type="text" id="input-rec-local" maxlength="150" placeholder="Ex: São José do Rio Preto - SP" oninput="atualizarCampoTextoRecibo('local', this.value)" class="w-full border border-gray-200 rounded-md px-2.5 py-1.5 text-xs bg-white focus:border-green-600 outline-none">
+                        </div>
+
+                        <div class="p-1.5 rounded-lg bg-gray-50/70 border border-gray-100 space-y-1.5">
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" class="chk-recibo-campo rounded border-gray-300 text-green-600 focus:ring-green-500" data-campo="emissao" checked onchange="atualizarVisibilidadeCamposRecibo()">
+                                <span class="font-medium">Data de Emissão</span>
+                            </label>
+                            <input type="text" id="input-rec-emissao" maxlength="30" placeholder="DD/MM/AAAA" oninput="atualizarCampoTextoRecibo('emissao', this.value)" class="w-full border border-gray-200 rounded-md px-2.5 py-1.5 text-xs bg-white focus:border-green-600 outline-none">
+                        </div>
+
+                        <label class="flex items-center gap-2 p-1.5 rounded-lg hover:bg-gray-50 cursor-pointer">
+                            <input type="checkbox" class="chk-recibo-campo rounded border-gray-300 text-green-600 focus:ring-green-500" data-campo="assinatura" checked onchange="atualizarVisibilidadeCamposRecibo()">
+                            <span class="font-medium">Assinatura e Rodapé</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- PRÉ-VISUALIZAÇÃO DO RECIBO (CAPTURADO NO PNG) -->
+                <div id="recibo-preview-scroll" class="p-6 bg-gray-100 flex-1 md:overflow-y-auto flex justify-center items-start">
+                    <div id="recibo-content" class="paper-preview-light bg-white p-8 border border-gray-200 shadow-sm w-full shrink-0 h-fit" style="width: 100%; max-width: 400px; font-family: sans-serif; color: #333;">
+                        <div id="rec-bloco-cabecalho" class="text-center mb-6 border-b border-gray-200 pb-4 flex flex-col items-center">
+                            <div class="bg-[#0a0a0a] p-3 rounded-lg w-32 mb-4 flex justify-center">
+                                <img id="rec-logo-img" src="img/igblogo.png" alt="Logo IGB Estética Automotiva" class="w-full h-auto object-contain">
+                            </div>
+                            <h1 class="text-xl font-bold text-gray-900" id="rec-titulo">RECIBO DE PAGAMENTO</h1>
                         </div>
                         
-                        <div class="mt-12 text-center">
-                            <div class="border-t border-gray-400 w-48 mx-auto mb-2"></div>
-                            <p class="text-xs text-gray-500 font-bold">IGB Estética Automotiva</p>
-                            <p class="text-[10px] text-gray-400 mt-1 uppercase tracking-wider">*** Documento Não Fiscal ***</p>
+                        <div class="flex flex-col gap-4 text-sm">
+                            <div id="rec-bloco-valor" class="flex justify-between items-center border-b border-dashed border-gray-200 pb-2">
+                                <span class="text-gray-500" id="label-rec-valor">Valor Recebido:</span>
+                                <span class="font-bold text-xl text-gray-900" id="rec-valor">R$ 0,00</span>
+                            </div>
+                            <div id="rec-bloco-cliente">
+                                <span class="text-gray-500 block mb-1" id="label-rec-cliente">Recebemos de:</span>
+                                <span class="font-bold text-gray-800" id="rec-cliente">-</span>
+                            </div>
+                            <div id="rec-bloco-veiculo" class="hidden">
+                                <span class="text-gray-500 block mb-1">Veículo:</span>
+                                <span class="font-medium text-gray-800" id="rec-veiculo">-</span>
+                            </div>
+                            <div id="rec-bloco-placa" class="hidden">
+                                <span class="text-gray-500 block mb-1">Placa:</span>
+                                <span class="font-bold text-gray-800 uppercase tracking-wider" id="rec-placa">-</span>
+                            </div>
+                            <div id="rec-bloco-descricao">
+                                <span class="text-gray-500 block mb-1">Referente a:</span>
+                                <span class="font-medium text-gray-800" id="rec-descricao">-</span>
+                            </div>
+                            <div id="rec-linha-servicos" class="hidden">
+                                <span class="text-gray-500 block mb-1.5">Serviços Inclusos:</span>
+                                <ul id="rec-servicos-lista" class="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 space-y-1"></ul>
+                            </div>
+                            <div id="rec-bloco-forma">
+                                <span class="text-gray-500 block mb-1">Forma de Pagamento:</span>
+                                <span class="font-medium text-gray-800" id="rec-forma">-</span>
+                            </div>
+                            <div id="rec-bloco-agendamento" class="hidden">
+                                <span class="text-gray-500 block mb-1">Data / Horário do Atendimento:</span>
+                                <span class="font-medium text-gray-800" id="rec-agendamento">-</span>
+                            </div>
+                            <div id="rec-bloco-local" class="hidden">
+                                <span class="text-gray-500 block mb-1">Local:</span>
+                                <span class="font-medium text-gray-800" id="rec-local">-</span>
+                            </div>
+                            <div id="rec-bloco-emissao" class="flex justify-between mt-6 pt-4 border-t border-gray-200">
+                                <span class="text-gray-500">Data de Emissão: <strong class="text-gray-800" id="rec-data">-</strong></span>
+                            </div>
+                            
+                            <div id="rec-bloco-assinatura" class="mt-12 text-center">
+                                <div class="border-t border-gray-400 w-48 mx-auto mb-2"></div>
+                                <p class="text-xs text-gray-500 font-bold">IGB Estética Automotiva</p>
+                                <p class="text-[10px] text-gray-400 mt-1 uppercase tracking-wider">*** Documento Não Fiscal ***</p>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -850,61 +1031,159 @@
             
             <div class="p-4 flex justify-end gap-3 border-t border-gray-100 bg-white shrink-0">
                 <button type="button" onclick="fecharRecibo()" class="px-6 py-2.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 text-sm">Fechar</button>
-                <button type="button" onclick="baixarReciboPNG()" class="px-6 py-2.5 rounded-lg bg-green-600 text-white font-bold hover:bg-green-700 text-sm flex items-center gap-2 shadow-md hover:shadow-lg transition-all"><i class="ph ph-download-simple text-lg"></i> Baixar PNG</button>
+                <button type="button" id="btn-baixar-recibo-png" onclick="baixarReciboPNG()" class="px-6 py-2.5 rounded-lg bg-green-600 text-white font-bold hover:bg-green-700 text-sm flex items-center gap-2 shadow-md hover:shadow-lg transition-all"><i class="ph ph-download-simple text-lg"></i> Baixar PNG</button>
             </div>
         </div>
     </div>
 
-    <!-- MODAL IMPRIMIR ORÇAMENTO (PNG) -->
+    <!-- MODAL IMPRIMIR ORÇAMENTO (PNG - PERSONALIZÁVEL E EDITÁVEL) -->
     <div id="modal-imprimir-orcamento" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden z-[110] flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl w-full max-w-md shadow-xl overflow-hidden relative flex flex-col max-h-[90vh]">
+        <div class="bg-white rounded-2xl w-full max-w-4xl shadow-xl overflow-hidden relative flex flex-col max-h-[92vh]">
             <div class="p-4 border-b border-gray-100 flex justify-between items-center bg-gray-50 shrink-0">
-                <h2 class="text-lg text-gray-800 flex items-center gap-2 font-bold"><i class="ph ph-image text-xl text-blue-600"></i> Exportar Orçamento</h2>
+                <h2 class="text-lg text-gray-800 flex items-center gap-2 font-bold"><i class="ph ph-image text-xl text-blue-600"></i> Exportar Orçamento Personalizável</h2>
                 <button onclick="fecharModalImprimirOrcamento()" class="text-gray-400 hover:text-gray-600 transition-colors"><i class="ph ph-x text-xl"></i></button>
             </div>
             
-            <div class="p-6 bg-gray-100 flex-1 overflow-y-auto flex justify-center items-start">
-                <div id="orcamento-img-content" class="bg-white p-8 border border-gray-200 shadow-sm w-full shrink-0 h-fit" style="width: 100%; max-width: 400px; font-family: sans-serif; color: #333;">
-                    <div class="text-center mb-6 border-b border-gray-200 pb-4 flex flex-col items-center">
-                        <div class="bg-[#0a0a0a] p-3 rounded-lg w-32 mb-4 flex justify-center">
-                            <img src="img/igblogo.png" alt="Logo IGB Estética Automotiva" class="w-full h-auto object-contain">
+            <div class="flex-1 overflow-y-auto md:overflow-hidden flex flex-col md:flex-row">
+                <!-- PAINEL DE SELEÇÃO E EDIÇÃO DE CAMPOS (NÃO SAI NO PNG) -->
+                <div class="w-full md:w-80 bg-white border-b md:border-b-0 md:border-r border-gray-200 p-4 md:overflow-y-auto shrink-0">
+                    <div class="flex items-center justify-between mb-3 pb-2 border-b border-gray-100">
+                        <span class="text-xs font-bold uppercase tracking-wider text-gray-600 flex items-center gap-1.5">
+                            <i class="ph ph-sliders text-base text-blue-600"></i> Campos do Orçamento
+                        </span>
+                        <div class="flex gap-2">
+                            <button type="button" onclick="selecionarTodosCamposOrcamento()" class="text-[11px] font-bold text-blue-600 hover:underline">Todos</button>
+                            <span class="text-gray-300 text-[11px]">|</span>
+                            <button type="button" onclick="resetarPadraoCamposOrcamento()" class="text-[11px] font-bold text-gray-500 hover:underline">Padrão</button>
                         </div>
-                        <h1 class="text-xl font-bold text-gray-900">ORÇAMENTO DE SERVIÇOS</h1>
                     </div>
-                    
-                    <div class="space-y-4 text-sm">
-                        <div>
-                            <span class="text-gray-500 block mb-1">Cliente:</span>
-                            <span class="font-bold text-gray-800" id="print-orc-cliente">-</span>
+
+                    <div class="space-y-2 text-xs text-gray-700">
+                        <div class="p-1.5 rounded-lg bg-gray-50/70 border border-gray-100 space-y-1.5">
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" class="chk-orc-campo rounded border-gray-300 text-blue-600 focus:ring-blue-500" data-campo="cabecalho" checked onchange="atualizarVisibilidadeCamposOrcamento()">
+                                <span class="font-medium">Logo e Título</span>
+                            </label>
+                            <input type="text" id="input-print-orc-titulo" maxlength="50" placeholder="ORÇAMENTO DE SERVIÇOS" oninput="atualizarCampoTextoOrcamento('titulo', this.value)" class="w-full border border-gray-200 rounded-md px-2.5 py-1.5 text-xs bg-white focus:border-blue-600 outline-none">
                         </div>
-                        <div>
-                            <span class="text-gray-500 block mb-1">Veículo:</span>
-                            <span class="font-medium text-gray-800" id="print-orc-veiculo">-</span>
+
+                        <div class="p-1.5 rounded-lg bg-gray-50/70 border border-gray-100 space-y-1.5">
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" class="chk-orc-campo rounded border-gray-300 text-blue-600 focus:ring-blue-500" data-campo="cliente" checked onchange="atualizarVisibilidadeCamposOrcamento()">
+                                <span class="font-medium">Cliente</span>
+                            </label>
+                            <input type="text" id="input-print-orc-cliente" maxlength="80" placeholder="Nome do cliente" oninput="atualizarCampoTextoOrcamento('cliente', this.value)" class="w-full border border-gray-200 rounded-md px-2.5 py-1.5 text-xs bg-white focus:border-blue-600 outline-none">
                         </div>
-                        <div>
-                            <span class="text-gray-500 block mb-1">Descrição:</span>
-                            <span class="font-medium text-gray-800" id="print-orc-descricao">-</span>
+
+                        <div class="p-1.5 rounded-lg bg-gray-50/70 border border-gray-100 space-y-1.5">
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" class="chk-orc-campo rounded border-gray-300 text-blue-600 focus:ring-blue-500" data-campo="veiculo" checked onchange="atualizarVisibilidadeCamposOrcamento()">
+                                <span class="font-medium">Veículo</span>
+                            </label>
+                            <input type="text" id="input-print-orc-veiculo" maxlength="80" placeholder="Ex: Civic | Preto | 2020" oninput="atualizarCampoTextoOrcamento('veiculo', this.value)" class="w-full border border-gray-200 rounded-md px-2.5 py-1.5 text-xs bg-white focus:border-blue-600 outline-none">
+                        </div>
+
+                        <div class="p-1.5 rounded-lg bg-gray-50/70 border border-gray-100 space-y-1.5">
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" class="chk-orc-campo rounded border-gray-300 text-blue-600 focus:ring-blue-500" data-campo="placa" onchange="atualizarVisibilidadeCamposOrcamento()">
+                                <span class="font-medium">Placa do Veículo</span>
+                            </label>
+                            <input type="text" id="input-print-orc-placa" maxlength="10" placeholder="Ex: ABC-1D23" oninput="atualizarCampoTextoOrcamento('placa', this.value)" class="w-full border border-gray-200 rounded-md px-2.5 py-1.5 text-xs uppercase bg-white focus:border-blue-600 outline-none">
+                        </div>
+
+                        <div class="p-1.5 rounded-lg bg-gray-50/70 border border-gray-100 space-y-1.5">
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" class="chk-orc-campo rounded border-gray-300 text-blue-600 focus:ring-blue-500" data-campo="descricao" checked onchange="atualizarVisibilidadeCamposOrcamento()">
+                                <span class="font-medium">Descrição</span>
+                            </label>
+                            <input type="text" id="input-print-orc-descricao" maxlength="120" placeholder="Descrição do orçamento" oninput="atualizarCampoTextoOrcamento('descricao', this.value)" class="w-full border border-gray-200 rounded-md px-2.5 py-1.5 text-xs bg-white focus:border-blue-600 outline-none">
+                        </div>
+
+                        <div class="p-1.5 rounded-lg bg-gray-50/70 border border-gray-100 space-y-1.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <label class="flex items-center gap-2 cursor-pointer">
+                                    <input type="checkbox" class="chk-orc-campo rounded border-gray-300 text-blue-600 focus:ring-blue-500" data-campo="servicos" checked onchange="atualizarVisibilidadeCamposOrcamento()">
+                                    <span class="font-medium">Serviços e Valores</span>
+                                </label>
+                                <button type="button" onclick="adicionarServicoOrcamentoPrint()" class="text-[10px] font-bold text-blue-600 hover:underline flex items-center gap-0.5"><i class="ph ph-plus"></i> Item</button>
+                            </div>
+                            <div id="print-orc-editor-servicos" class="space-y-1.5"></div>
+                        </div>
+
+                        <div class="p-1.5 rounded-lg bg-gray-50/70 border border-gray-100 space-y-1.5">
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" class="chk-orc-campo rounded border-gray-300 text-blue-600 focus:ring-blue-500" data-campo="total" checked onchange="atualizarVisibilidadeCamposOrcamento()">
+                                <span class="font-medium">Total do Orçamento</span>
+                            </label>
+                            <input type="text" id="input-print-orc-total" placeholder="R$ 0,00" oninput="atualizarCampoTextoOrcamento('total', this.value)" class="w-full border border-gray-200 rounded-md px-2.5 py-1.5 text-xs bg-white focus:border-blue-600 outline-none">
+                        </div>
+
+                        <div class="p-1.5 rounded-lg bg-gray-50/70 border border-gray-100 space-y-1.5">
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" class="chk-orc-campo rounded border-gray-300 text-blue-600 focus:ring-blue-500" data-campo="rodapeData" checked onchange="atualizarVisibilidadeCamposOrcamento()">
+                                <span class="font-medium">Validade e Data</span>
+                            </label>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <input type="text" id="input-print-orc-validade" maxlength="25" placeholder="15 dias" oninput="atualizarCampoTextoOrcamento('validade', this.value)" class="w-full border border-gray-200 rounded-md px-2 py-1.5 text-xs bg-white focus:border-blue-600 outline-none">
+                                <input type="text" id="input-print-orc-data" maxlength="25" placeholder="DD/MM/AAAA" oninput="atualizarCampoTextoOrcamento('data', this.value)" class="w-full border border-gray-200 rounded-md px-2 py-1.5 text-xs bg-white focus:border-blue-600 outline-none">
+                            </div>
+                        </div>
+
+                        <label class="flex items-center gap-2 p-1.5 rounded-lg hover:bg-gray-50 cursor-pointer">
+                            <input type="checkbox" class="chk-orc-campo rounded border-gray-300 text-blue-600 focus:ring-blue-500" data-campo="assinatura" checked onchange="atualizarVisibilidadeCamposOrcamento()">
+                            <span class="font-medium">Rodapé IGB</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- PRÉ-VISUALIZAÇÃO DO ORÇAMENTO (CAPTURADO NO PNG) -->
+                <div id="orcamento-preview-scroll" class="p-6 bg-gray-100 flex-1 md:overflow-y-auto flex justify-center items-start">
+                    <div id="orcamento-img-content" class="paper-preview-light bg-white p-8 border border-gray-200 shadow-sm w-full shrink-0 h-fit" style="width: 100%; max-width: 400px; font-family: sans-serif; color: #333;">
+                        <div id="print-orc-bloco-cabecalho" class="text-center mb-6 border-b border-gray-200 pb-4 flex flex-col items-center">
+                            <div class="bg-[#0a0a0a] p-3 rounded-lg w-32 mb-4 flex justify-center">
+                                <img id="print-orc-logo-img" src="img/igblogo.png" alt="Logo IGB Estética Automotiva" class="w-full h-auto object-contain">
+                            </div>
+                            <h1 id="print-orc-titulo" class="text-xl font-bold text-gray-900">ORÇAMENTO DE SERVIÇOS</h1>
                         </div>
                         
-                        <div class="pt-2 border-t border-dashed border-gray-200">
-                            <span class="text-gray-500 font-bold block mb-2">Serviços e Valores:</span>
-                            <ul id="print-orc-servicos-lista" class="space-y-1 mb-2">
-                                <!-- Preenchido via JS -->
-                            </ul>
-                        </div>
-                        
-                        <div class="flex justify-between border-t border-gray-200 pt-2 mt-4">
-                            <span class="text-gray-500 font-bold">Total do Orçamento:</span>
-                            <span class="font-bold text-xl text-gray-900" id="print-orc-total">R$ 0,00</span>
-                        </div>
-                        
-                        <div class="flex justify-between mt-6 pt-4 border-t border-gray-200">
-                            <span class="text-gray-500 text-xs">Validade: <strong class="text-gray-800">15 dias</strong></span>
-                            <span class="text-gray-500 text-xs">Data: <strong class="text-gray-800" id="print-orc-data">-</strong></span>
-                        </div>
-                        
-                        <div class="mt-8 text-center">
-                            <p class="text-[10px] text-gray-400 mt-1 uppercase tracking-wider">IGB Estética Automotiva</p>
+                        <div class="space-y-4 text-sm">
+                            <div id="print-orc-bloco-cliente">
+                                <span class="text-gray-500 block mb-1">Cliente:</span>
+                                <span class="font-bold text-gray-800" id="print-orc-cliente">-</span>
+                            </div>
+                            <div id="print-orc-bloco-veiculo">
+                                <span class="text-gray-500 block mb-1">Veículo:</span>
+                                <span class="font-medium text-gray-800" id="print-orc-veiculo">-</span>
+                            </div>
+                            <div id="print-orc-bloco-placa" class="hidden">
+                                <span class="text-gray-500 block mb-1">Placa:</span>
+                                <span class="font-bold text-gray-800 uppercase tracking-wider" id="print-orc-placa">-</span>
+                            </div>
+                            <div id="print-orc-bloco-descricao">
+                                <span class="text-gray-500 block mb-1">Descrição:</span>
+                                <span class="font-medium text-gray-800" id="print-orc-descricao">-</span>
+                            </div>
+                            
+                            <div id="print-orc-bloco-servicos" class="pt-2 border-t border-dashed border-gray-200">
+                                <span class="text-gray-500 font-bold block mb-2">Serviços e Valores:</span>
+                                <ul id="print-orc-servicos-lista" class="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 space-y-1">
+                                    <!-- Preenchido via JS -->
+                                </ul>
+                            </div>
+                            
+                            <div id="print-orc-bloco-total" class="flex justify-between items-center border-t border-gray-200 pt-2 mt-4">
+                                <span class="text-gray-500 font-bold">Total do Orçamento:</span>
+                                <span class="font-bold text-xl text-gray-900" id="print-orc-total">R$ 0,00</span>
+                            </div>
+                            
+                            <div id="print-orc-bloco-rodape-data" class="flex justify-between mt-6 pt-4 border-t border-gray-200">
+                                <span class="text-gray-500 text-xs">Validade: <strong class="text-gray-800" id="print-orc-validade">15 dias</strong></span>
+                                <span class="text-gray-500 text-xs">Data: <strong class="text-gray-800" id="print-orc-data">-</strong></span>
+                            </div>
+                            
+                            <div id="print-orc-bloco-assinatura" class="mt-8 text-center">
+                                <p class="text-[10px] text-gray-400 mt-1 uppercase tracking-wider">IGB Estética Automotiva</p>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -912,7 +1191,7 @@
             
             <div class="p-4 flex justify-end gap-3 border-t border-gray-100 bg-white shrink-0">
                 <button type="button" onclick="fecharModalImprimirOrcamento()" class="px-6 py-2.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 text-sm">Fechar</button>
-                <button type="button" onclick="baixarOrcamentoPNG()" class="px-6 py-2.5 rounded-lg bg-blue-600 text-white font-bold hover:bg-blue-700 text-sm flex items-center gap-2 shadow-md hover:shadow-lg transition-all"><i class="ph ph-download-simple text-lg"></i> Baixar PNG</button>
+                <button type="button" id="btn-baixar-orc-png" onclick="baixarOrcamentoPNG()" class="px-6 py-2.5 rounded-lg bg-blue-600 text-white font-bold hover:bg-blue-700 text-sm flex items-center gap-2 shadow-md hover:shadow-lg transition-all"><i class="ph ph-download-simple text-lg"></i> Baixar PNG</button>
             </div>
         </div>
     </div>
@@ -945,6 +1224,7 @@
     </div>
 
     <!-- Scripts -->
+    <script src="js/logo-base64.js"></script>
     <script src="js/supabase.js"></script>
     <script src="js/app.js"></script>
     <script src="js/clientes.js"></script>
