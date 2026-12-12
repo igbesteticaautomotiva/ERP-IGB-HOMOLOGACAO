@@ -76,9 +76,54 @@ function verificarStatusAutomatico() {
 }
 
 // ==========================================
+// NAVEGAÇÃO MOBILE (DRAWER + BOTTOM NAV)
+// ==========================================
+window.abrirMenuMobile = function() {
+    const aside = document.getElementById('sidebar-menu');
+    const backdrop = document.getElementById('sidebar-backdrop');
+    if (aside) aside.classList.remove('-translate-x-full');
+    if (backdrop) backdrop.classList.remove('hidden');
+};
+
+window.fecharMenuMobile = function() {
+    const aside = document.getElementById('sidebar-menu');
+    const backdrop = document.getElementById('sidebar-backdrop');
+    if (aside) aside.classList.add('-translate-x-full');
+    if (backdrop) backdrop.classList.add('hidden');
+};
+
+function atualizarBottomNavMobile(viewId) {
+    const mapa = {
+        inicio: 'mnav-inicio',
+        agendamentos: 'mnav-agendamentos',
+        clientes: 'mnav-clientes',
+        financeiro: 'mnav-financeiro'
+    };
+    const ativoId = mapa[viewId] || 'mnav-mais';
+    document.querySelectorAll('#mobile-bottom-nav .mobile-nav-item').forEach(btn => {
+        if (btn.id === ativoId) {
+            btn.classList.add('mobile-nav-active', 'text-blue-600');
+            btn.classList.remove('text-gray-500');
+        } else {
+            btn.classList.remove('mobile-nav-active', 'text-blue-600');
+            btn.classList.add('text-gray-500');
+        }
+    });
+}
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') fecharMenuMobile();
+});
+
+// ==========================================
 // NAVEGAÇÃO E MODAIS
 // ==========================================
 function switchTab(viewId, title, elementoClicado = null) {
+    fecharMenuMobile();
+    atualizarBottomNavMobile(viewId);
+
+    const viewInicio = document.getElementById('view-inicio');
+    if (viewInicio) viewInicio.classList.add('hidden');
     document.getElementById('view-clientes').classList.add('hidden');
     document.getElementById('view-financeiro').classList.add('hidden');
     document.getElementById('view-agendamentos').classList.add('hidden');
@@ -95,7 +140,13 @@ function switchTab(viewId, title, elementoClicado = null) {
 
     let navItem = elementoClicado || window.event?.currentTarget;
 
-    if(viewId === 'clientes') {
+    if (viewId === 'inicio') {
+        if (viewInicio) viewInicio.classList.remove('hidden');
+        const navInicio = document.getElementById('nav-inicio');
+        if (navInicio) navInicio.classList.add('bg-gray-800', 'text-white', 'border-l-4', 'border-white', 'rounded-r-lg');
+        if (typeof supabaseClient !== 'undefined' && supabaseClient && typeof loadInicio === 'function') loadInicio();
+    }
+    else if(viewId === 'clientes') {
         document.getElementById('view-clientes').classList.remove('hidden');
         document.getElementById('nav-clientes').classList.add('bg-gray-800', 'text-white', 'border-l-4', 'border-white', 'rounded-r-lg');
         if (typeof supabaseClient !== 'undefined' && supabaseClient) loadClientes();
