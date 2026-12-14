@@ -286,7 +286,7 @@
         </div>
 
         <!-- Clientes Area -->
-        <div id="view-clientes" class="flex-1 max-lg:overflow-y-auto lg:overflow-hidden pt-3 sm:pt-4 px-3 sm:px-6 pb-24 lg:pb-6 flex flex-col relative hidden">
+        <div id="view-clientes" class="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden pt-3 sm:pt-4 px-3 sm:px-6 pb-24 lg:pb-6 flex flex-col relative hidden">
             <!-- Painel KPI de Acompanhamento / Retenção -->
             <div id="cli-cards-wrapper" class="flex flex-col shrink-0">
                 <div class="flex flex-wrap justify-between items-center gap-2 mb-2 shrink-0">
@@ -386,9 +386,10 @@
                     <i class="ph ph-magnifying-glass text-gray-400 ml-2 shrink-0"></i>
                 </div>
             </div>
-            <div class="bg-white rounded-xl flex-1 min-h-[300px] flex flex-col shadow-sm border border-gray-100 overflow-hidden">
-                <div class="overflow-x-auto overflow-y-auto flex-1 table-scroll-mobile">
-                    <table class="w-full min-w-[780px] text-left border-collapse" id="tabela-clientes">
+            <div class="bg-transparent md:bg-white rounded-xl shrink-0 lg:shrink lg:flex-1 lg:min-h-0 flex flex-col md:shadow-sm md:border border-gray-100 lg:overflow-hidden">
+                <div class="md:overflow-x-auto lg:overflow-y-auto lg:flex-1">
+                    <div id="cards-clientes-mobile" class="md:hidden space-y-3 pb-2"></div>
+                    <table class="hidden md:table w-full text-left border-collapse" id="tabela-clientes">
                         <thead class="sticky top-0 bg-gray-50 border-b border-gray-100 z-10 text-gray-600 text-[11px] uppercase">
                             <tr>
                                 <th class="py-4 px-5">CLIENTE / VEÍCULOS</th>
@@ -406,7 +407,7 @@
         </div>
 
         <!-- Veículos Area -->
-        <div id="view-veiculos" class="flex-1 max-lg:overflow-y-auto lg:overflow-hidden pt-3 sm:pt-4 px-3 sm:px-6 pb-24 lg:pb-6 flex flex-col relative hidden">
+        <div id="view-veiculos" class="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden pt-3 sm:pt-4 px-3 sm:px-6 pb-24 lg:pb-6 flex flex-col relative hidden">
             <div class="bg-gray-900 rounded-[14px] p-2 flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-4 shrink-0 mb-4 min-h-[3.5rem] sm:h-14">
                 <div class="flex items-center gap-2 px-3 sm:px-4 sm:border-r border-gray-700 sm:h-full shrink-0">
                     <i class="ph ph-car text-gray-400 text-xl"></i>
@@ -417,9 +418,10 @@
                     <i class="ph ph-magnifying-glass text-gray-400 ml-2 shrink-0"></i>
                 </div>
             </div>
-            <div class="bg-white rounded-xl flex-1 min-h-[300px] flex flex-col shadow-sm border border-gray-100 overflow-hidden">
-                <div class="overflow-x-auto overflow-y-auto flex-1 table-scroll-mobile">
-                    <table class="w-full min-w-[720px] text-left border-collapse" id="tabela-veiculos">
+            <div class="bg-transparent md:bg-white rounded-xl shrink-0 lg:shrink lg:flex-1 lg:min-h-0 flex flex-col md:shadow-sm md:border border-gray-100 lg:overflow-hidden">
+                <div class="md:overflow-x-auto lg:overflow-y-auto lg:flex-1">
+                    <div id="cards-veiculos-mobile" class="md:hidden space-y-3 pb-2"></div>
+                    <table class="hidden md:table w-full text-left border-collapse" id="tabela-veiculos">
                         <thead class="sticky top-0 bg-gray-50 border-b border-gray-100 z-10 text-gray-600 text-[11px] uppercase">
                             <tr><th class="py-4 px-6">VEÍCULO / CATEGORIA</th><th class="py-4 px-6">CLIENTE</th><th class="py-4 px-6">COR</th><th class="py-4 px-6">ANO</th><th class="py-4 px-6">STATUS</th><th class="py-4 px-6">ÚLTIMO SERVIÇO</th><th class="py-4 px-6 text-center">AÇÕES</th></tr>
                         </thead>
@@ -430,7 +432,7 @@
         </div>
 
         <!-- Serviços Area -->
-        <div id="view-servicos" class="flex-1 max-lg:overflow-y-auto lg:overflow-hidden pt-3 sm:pt-4 px-3 sm:px-6 pb-24 lg:pb-6 flex flex-col relative hidden">
+        <div id="view-servicos" class="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden pt-3 sm:pt-4 px-3 sm:px-6 pb-24 lg:pb-6 flex flex-col relative hidden">
             
             <div class="flex gap-2 mb-2 shrink-0 overflow-x-auto pb-1 scrollbar-hide">
                 <button id="tab-srv-hatch" onclick="switchSrvTab('Hatch/Sedan')" class="px-4 sm:px-6 py-2 rounded-lg bg-blue-600 text-white text-[11px] font-bold tracking-wider transition-colors shadow-sm whitespace-nowrap">HATCH / SEDAN</button>
@@ -452,9 +454,10 @@
                     <i class="ph ph-magnifying-glass text-gray-400 ml-2 shrink-0"></i>
                 </div>
             </div>
-            <div class="bg-white rounded-xl flex-1 min-h-[300px] flex flex-col shadow-sm border border-gray-100 overflow-hidden">
-                <div class="overflow-x-auto overflow-y-auto flex-1 table-scroll-mobile">
-                    <table class="w-full min-w-[680px] text-left border-collapse" id="tabela-servicos">
+            <div class="bg-transparent md:bg-white rounded-xl shrink-0 lg:shrink lg:flex-1 lg:min-h-0 flex flex-col md:shadow-sm md:border border-gray-100 lg:overflow-hidden">
+                <div class="md:overflow-x-auto lg:overflow-y-auto lg:flex-1">
+                    <div id="cards-servicos-mobile" class="md:hidden space-y-3 pb-2"></div>
+                    <table class="hidden md:table w-full text-left border-collapse" id="tabela-servicos">
                         <thead class="sticky top-0 bg-gray-50 border-b border-gray-100 z-10 text-gray-600 text-[11px] uppercase">
                             <tr><th class="py-4 px-6">NOME DO SERVIÇO</th><th class="py-4 px-6">CATEGORIA</th><th class="py-4 px-6">DESCRIÇÃO</th><th class="py-4 px-6">PREÇO</th><th class="py-4 px-6 text-center">STATUS</th><th class="py-4 px-6 text-center">AÇÕES</th></tr>
                         </thead>
@@ -465,7 +468,7 @@
         </div>
 
         <!-- AGENDAMENTOS E ORÇAMENTOS AREA -->
-        <div id="view-agendamentos" class="flex-1 max-lg:overflow-y-auto lg:overflow-hidden pt-3 sm:pt-4 px-3 sm:px-6 pb-24 lg:pb-6 flex flex-col relative hidden">
+        <div id="view-agendamentos" class="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden pt-3 sm:pt-4 px-3 sm:px-6 pb-24 lg:pb-6 flex flex-col relative hidden">
             
             <div id="agen-cards-wrapper" class="flex flex-col shrink-0">
                 <div class="flex flex-wrap justify-between items-center gap-2 mb-2 shrink-0">
@@ -554,9 +557,10 @@
                 </div>
             </div>
             
-            <div id="container-agen-lista" class="bg-white rounded-xl flex-1 min-h-[300px] flex flex-col shadow-sm border border-gray-100 overflow-hidden">
-                <div class="overflow-x-auto overflow-y-auto flex-1 table-scroll-mobile">
-                    <table class="w-full min-w-[820px] text-left border-collapse" id="tabela-agendamentos">
+            <div id="container-agen-lista" class="bg-transparent md:bg-white rounded-xl shrink-0 lg:shrink lg:flex-1 lg:min-h-0 flex flex-col md:shadow-sm md:border border-gray-100 lg:overflow-hidden">
+                <div class="md:overflow-x-auto lg:overflow-y-auto lg:flex-1">
+                    <div id="cards-agendamentos-mobile" class="md:hidden space-y-3 pb-2"></div>
+                    <table class="hidden md:table w-full text-left border-collapse" id="tabela-agendamentos">
                         <thead class="sticky top-0 bg-gray-50 border-b border-gray-100 z-10 text-gray-600 text-[11px] uppercase">
                             <tr><th class="py-4 px-4 w-32">HORÁRIO</th><th class="py-4 px-4">CLIENTE/VEÍCULO</th><th class="py-4 px-4">DESCRIÇÃO</th><th class="py-4 px-4">SERVIÇOS</th><th class="py-4 px-4 w-32">VALOR TOTAL</th><th class="py-4 px-4 w-32 text-center">STATUS</th><th class="py-4 px-4 w-32 text-center">AÇÕES</th></tr>
                         </thead>
@@ -565,15 +569,16 @@
                 </div>
             </div>
 
-            <div id="container-agen-grade" class="hidden flex-1 overflow-y-auto overflow-x-hidden pb-4 pr-0 sm:pr-2">
+            <div id="container-agen-grade" class="hidden shrink-0 lg:shrink lg:flex-1 lg:min-h-0 lg:overflow-y-auto overflow-x-hidden pb-4 pr-0 sm:pr-2">
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4" id="grade-agendamentos-body">
                 </div>
             </div>
 
             <!-- CONTAINER EXCLUSIVO DE ORÇAMENTOS -->
-            <div id="container-agen-orcamentos" class="hidden bg-white rounded-xl flex-1 min-h-[300px] flex-col shadow-sm border border-gray-100 overflow-hidden">
-                <div class="overflow-x-auto overflow-y-auto flex-1 table-scroll-mobile">
-                    <table class="w-full min-w-[820px] text-left border-collapse" id="tabela-orcamentos">
+            <div id="container-agen-orcamentos" class="hidden bg-transparent md:bg-white rounded-xl shrink-0 lg:shrink lg:flex-1 lg:min-h-0 flex-col md:shadow-sm md:border border-gray-100 lg:overflow-hidden">
+                <div class="md:overflow-x-auto lg:overflow-y-auto lg:flex-1">
+                    <div id="cards-orcamentos-mobile" class="md:hidden space-y-3 pb-2"></div>
+                    <table class="hidden md:table w-full text-left border-collapse" id="tabela-orcamentos">
                         <thead class="sticky top-0 bg-gray-50 border-b border-gray-100 z-10 text-gray-600 text-[11px] uppercase">
                             <tr><th class="py-4 px-4 w-32">DATA</th><th class="py-4 px-4">CLIENTE/VEÍCULO</th><th class="py-4 px-4">DESCRIÇÃO</th><th class="py-4 px-4">SERVIÇOS</th><th class="py-4 px-4 w-32">VALOR TOTAL</th><th class="py-4 px-4 w-32 text-center">STATUS</th><th class="py-4 px-4 w-32 text-center">AÇÕES</th></tr>
                         </thead>
@@ -584,7 +589,7 @@
         </div>
 
         <!-- Financeiro Area -->
-        <div id="view-financeiro" class="flex-1 max-lg:overflow-y-auto lg:overflow-hidden pt-3 sm:pt-4 px-3 sm:px-6 pb-24 lg:pb-6 flex flex-col relative hidden">
+        <div id="view-financeiro" class="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden pt-3 sm:pt-4 px-3 sm:px-6 pb-24 lg:pb-6 flex flex-col relative hidden">
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4 mb-4 shrink-0">
                 <div class="bg-white rounded-xl p-3.5 sm:p-4 shadow-sm border border-gray-100 flex items-center gap-3.5 sm:gap-6 relative overflow-hidden"><div class="absolute top-0 left-0 w-full h-1 bg-green-500"></div><div class="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-green-100 flex items-center justify-center text-green-600 shrink-0"><i class="ph ph-trend-up text-xl sm:text-2xl"></i></div><div class="flex-1 min-w-0 flex flex-wrap justify-between items-end gap-2"><div><p class="text-[11px] sm:text-xs text-gray-500 mb-0.5 sm:mb-1">CONTAS A RECEBER</p><h3 id="resumo-rec-baixado" class="text-lg sm:text-2xl text-gray-800">R$ 0,00</h3><p class="text-[10px] text-gray-400 uppercase">Total Baixado</p></div><div><h4 id="resumo-rec-pago" class="text-sm sm:text-lg text-gray-800">R$ 0,00</h4><p class="text-[10px] text-gray-400 uppercase">Pago</p></div><div><h4 id="resumo-rec-pendente" class="text-sm sm:text-lg text-gray-800">R$ 0,00</h4><p class="text-[10px] text-gray-400 uppercase">Pendente</p></div></div></div>
                 <div class="bg-white rounded-xl p-3.5 sm:p-4 shadow-sm border border-gray-100 flex items-center gap-3.5 sm:gap-6 relative overflow-hidden"><div class="absolute top-0 left-0 w-full h-1 bg-red-500"></div><div class="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-red-100 flex items-center justify-center text-red-600 shrink-0"><i class="ph ph-trend-down text-xl sm:text-2xl"></i></div><div class="flex-1 min-w-0 flex flex-wrap justify-between items-end gap-2"><div><p class="text-[11px] sm:text-xs text-gray-500 mb-0.5 sm:mb-1">CONTAS A PAGAR</p><h3 id="resumo-pag-baixado" class="text-lg sm:text-2xl text-gray-800">R$ 0,00</h3><p class="text-[10px] text-gray-400 uppercase">Total Baixado</p></div><div><h4 id="resumo-pag-pago" class="text-sm sm:text-lg text-gray-800">R$ 0,00</h4><p class="text-[10px] text-gray-400 uppercase">Pago</p></div><div><h4 id="resumo-pag-pendente" class="text-sm sm:text-lg text-gray-800">R$ 0,00</h4><p class="text-[10px] text-gray-400 uppercase">Pendente</p></div></div></div>
@@ -604,9 +609,10 @@
                     <i class="ph ph-magnifying-glass text-gray-400 ml-2 shrink-0"></i>
                 </div>
             </div>
-            <div class="bg-white rounded-xl flex-1 min-h-[300px] flex flex-col shadow-sm border border-gray-100 overflow-hidden">
-                <div class="overflow-x-auto overflow-y-auto flex-1 table-scroll-mobile">
-                    <table class="w-full min-w-[920px] text-left border-collapse" id="tabela-financeiro">
+            <div class="bg-transparent md:bg-white rounded-xl shrink-0 lg:shrink lg:flex-1 lg:min-h-0 flex flex-col md:shadow-sm md:border border-gray-100 lg:overflow-hidden">
+                <div class="md:overflow-x-auto lg:overflow-y-auto lg:flex-1">
+                    <div id="cards-financeiro-mobile" class="md:hidden space-y-3 pb-2"></div>
+                    <table class="hidden md:table w-full text-left border-collapse" id="tabela-financeiro">
                         <thead class="sticky top-0 bg-gray-50 border-b border-gray-100 z-10 text-gray-600 text-[11px]">
                             <tr><th class="w-10"></th><th class="py-4 px-4">VENCIMENTO</th><th class="py-4 px-4 text-center">TIPO</th><th class="py-4 px-4">DESCRIÇÃO</th><th class="py-4 px-4">CLIENTE/FORNECEDOR</th><th class="py-4 px-2 text-center">PARCELAS</th><th class="py-4 px-4">V. TOTAL</th><th class="py-4 px-4">V. PAGO</th><th class="py-4 px-4">STATUS</th><th class="py-4 px-4 text-center">AÇÕES</th></tr>
                         </thead>
