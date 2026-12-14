@@ -362,11 +362,25 @@ function toggleGrupo(gId) {
     });
     
     if(isHidden) {
-        icon.classList.replace('ph-caret-right', 'ph-caret-down');
+        if (icon) icon.classList.replace('ph-caret-right', 'ph-caret-down');
     } else {
-        icon.classList.replace('ph-caret-down', 'ph-caret-right');
+        if (icon) icon.classList.replace('ph-caret-down', 'ph-caret-right');
     }
 }
+
+window.toggleGrupoMobile = function(gId) {
+    const box = document.getElementById(`mob-grupo-child-${gId}`);
+    const icon = document.getElementById(`mob-icon-${gId}`);
+    if (!box) return;
+    const vaiAbrir = box.classList.contains('hidden');
+    if (vaiAbrir) {
+        box.classList.remove('hidden');
+        if (icon) icon.classList.replace('ph-caret-right', 'ph-caret-down');
+    } else {
+        box.classList.add('hidden');
+        if (icon) icon.classList.replace('ph-caret-down', 'ph-caret-right');
+    }
+};
 
 async function darBaixa(id, novoStatusBaixa, valorTotalStr) {
     let updateData = { baixado: novoStatusBaixa };
@@ -410,7 +424,9 @@ async function loadFinanceiro() {
     if (error) return console.error('Erro', error);
 
     const tbody = document.getElementById('tabela-financeiro-body');
+    const mobileBox = document.getElementById('cards-financeiro-mobile');
     tbody.innerHTML = '';
+    if (mobileBox) mobileBox.innerHTML = '';
     document.getElementById('pesquisa-financeiro').value = '';
 
     if (data.length === 0) {
@@ -424,6 +440,9 @@ async function loadFinanceiro() {
                 </td>
             </tr>
         `;
+        if (mobileBox) {
+            mobileBox.innerHTML = `<div class="bg-white rounded-2xl border border-gray-100 p-8 text-center text-gray-400 shadow-sm"><i class="ph ph-folder-open text-4xl mb-2 text-gray-300 block"></i><p class="text-sm">Nenhuma informação cadastrada.</p></div>`;
+        }
         return;
     }
 
@@ -433,6 +452,8 @@ async function loadFinanceiro() {
         if(!grupos[gId]) grupos[gId] = [];
         grupos[gId].push(item);
     });
+
+    let htmlMobile = '';
 
     Object.keys(grupos).forEach(gId => {
         const itens = grupos[gId];
@@ -455,11 +476,14 @@ async function loadFinanceiro() {
 
             let servicosRow = item.servicos ? `<span class="block text-[10px] text-gray-500 uppercase mt-0.5 truncate max-w-[200px]" title="${escapeHtml(item.servicos)}">${escapeHtml(item.servicos)}</span>` : '';
             const itemIdJs = escapeJsAttr(item.id);
+            const vencFmt = escapeHtml(item.vencimento ? item.vencimento.split('-').reverse().join('/') : '-');
+            const valTotFmt = `R$ ${parseFloat(item.valor_total || 0).toFixed(2).replace('.', ',')}`;
+            const valPagoFmt = `R$ ${parseFloat(item.valor_pago || 0).toFixed(2).replace('.', ',')}`;
 
             tbody.innerHTML += `
                 <tr class="border-b border-gray-50 hover:bg-gray-50 transition-colors">
                     <td class="py-3 px-4 text-center"></td>
-                    <td class="py-3 px-4 text-gray-900">${escapeHtml(item.vencimento ? item.vencimento.split('-').reverse().join('/') : '-')}</td>
+                    <td class="py-3 px-4 text-gray-900">${vencFmt}</td>
                     <td class="py-3 px-4 text-center">
                         <span class="px-2 py-1 rounded bg-gray-100 text-[10px] font-bold text-gray-600 border border-gray-200 whitespace-nowrap">
                             ${escapeHtml(item.categoria || 'Avulso')}
@@ -471,8 +495,8 @@ async function loadFinanceiro() {
                     </td>
                     <td class="py-3 px-4 text-gray-500">${escapeHtml(item.cliente || '-')}</td>
                     <td class="py-3 px-2 text-gray-500 text-center">${escapeHtml(item.parcela || '1/1')}</td>
-                    <td class="py-3 px-4 font-bold ${corValor} flex items-center">${tipoFinanceiroAtual === 'baixas' ? iconeTipo : ''} R$ ${parseFloat(item.valor_total || 0).toFixed(2).replace('.', ',')}</td>
-                    <td class="py-3 px-4 text-gray-500">R$ ${parseFloat(item.valor_pago || 0).toFixed(2).replace('.', ',')}</td>
+                    <td class="py-3 px-4 font-bold ${corValor} flex items-center">${tipoFinanceiroAtual === 'baixas' ? iconeTipo : ''} ${valTotFmt}</td>
+                    <td class="py-3 px-4 text-gray-500">${valPagoFmt}</td>
                     <td class="py-3 px-4"><span class="px-2 py-1 rounded text-[10px] ${badgeCor} font-bold tracking-wide">${escapeHtml(displayStatus)}</span></td>
                     <td class="py-3 px-4 text-center whitespace-nowrap">
                         <button onclick="abrirRecibo('${itemIdJs}')" title="Gerar Recibo" class="mx-1 text-gray-400 hover:text-purple-600 transition-colors"><i class="ph ph-receipt text-lg"></i></button>
@@ -481,6 +505,51 @@ async function loadFinanceiro() {
                         <button onclick="deletarFinanceiro('${itemIdJs}')" title="Apagar" class="text-gray-400 hover:text-red-600 mx-1 transition-colors"><i class="ph ph-trash text-lg"></i></button>
                     </td>
                 </tr>
+            `;
+
+            htmlMobile += `
+                <div class="mobile-list-card bg-white rounded-2xl border border-gray-100 shadow-sm p-4 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="text-xs font-bold text-gray-900">${vencFmt}</span>
+                            <span class="px-2 py-0.5 rounded bg-gray-100 text-[10px] font-bold text-gray-600">${escapeHtml(item.categoria || 'Avulso')}</span>
+                            ${item.parcela && item.parcela !== '1/1' ? `<span class="text-[10px] text-gray-400 font-bold">Parc. ${escapeHtml(item.parcela)}</span>` : ''}
+                        </div>
+                        <span class="px-2.5 py-0.5 rounded-lg text-[10px] ${badgeCor} font-bold uppercase tracking-wide shrink-0">${escapeHtml(displayStatus)}</span>
+                    </div>
+
+                    <div>
+                        <h4 class="font-bold text-gray-900 text-sm">${escapeHtml(item.descricao || '-')}</h4>
+                        <p class="text-xs text-gray-500 mt-0.5">${escapeHtml(item.cliente || 'Sem cliente/fornecedor')}</p>
+                        ${item.servicos ? `<p class="text-[11px] text-gray-400 mt-0.5">${escapeHtml(item.servicos)}</p>` : ''}
+                    </div>
+
+                    <div class="flex items-center justify-between pt-2 border-t border-gray-100">
+                        <div>
+                            <span class="block text-[10px] text-gray-400 uppercase font-bold">Valor Total</span>
+                            <span class="text-base font-bold ${corValor} inline-flex items-center">${tipoFinanceiroAtual === 'baixas' ? iconeTipo : ''}${valTotFmt}</span>
+                        </div>
+                        <div class="text-right">
+                            <span class="block text-[10px] text-gray-400 uppercase font-bold">Pago</span>
+                            <span class="text-xs font-bold text-gray-700">${valPagoFmt}</span>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-1.5 pt-2.5 border-t border-gray-100">
+                        <button type="button" onclick="darBaixa('${itemIdJs}', '${item.baixado === 'S' ? 'N' : 'S'}', '${escapeJsAttr(item.valor_total)}')" class="flex-1 py-2 px-2.5 rounded-xl ${item.baixado === 'S' ? 'bg-blue-50 text-blue-600 hover:bg-blue-100' : 'bg-green-100 text-green-700 hover:bg-green-200'} text-xs font-bold flex items-center justify-center gap-1 transition-colors">
+                            <i class="ph ${item.baixado === 'S' ? 'ph-arrow-u-up-left' : 'ph-check-circle'} text-base"></i> ${item.baixado === 'S' ? 'Estornar' : 'Baixar'}
+                        </button>
+                        <button type="button" onclick="abrirRecibo('${itemIdJs}')" class="py-2 px-2.5 rounded-xl bg-purple-50 text-purple-600 hover:bg-purple-100 text-xs font-bold flex items-center justify-center gap-1 transition-colors" title="Gerar Recibo">
+                            <i class="ph ph-receipt text-base"></i>
+                        </button>
+                        <button type="button" onclick="editarFinanceiro('${itemIdJs}')" class="py-2 px-3 rounded-xl bg-blue-50 text-blue-600 hover:bg-blue-100 text-xs font-bold flex items-center justify-center gap-1 transition-colors">
+                            <i class="ph ph-pencil-simple text-base"></i> Editar
+                        </button>
+                        <button type="button" onclick="deletarFinanceiro('${itemIdJs}')" class="py-2 px-2.5 rounded-xl bg-red-50 text-red-600 hover:bg-red-100 text-xs font-bold flex items-center justify-center transition-colors" title="Apagar">
+                            <i class="ph ph-trash text-base"></i>
+                        </button>
+                    </div>
+                </div>
             `;
         } else {
             const totalValor = itens.reduce((acc, curr) => acc + parseFloat(curr.valor_total), 0);
@@ -506,11 +575,14 @@ async function loadFinanceiro() {
             let servicosMasterRow = baseItem.servicos ? `<span class="block text-[10px] text-gray-500 uppercase mt-0.5 truncate max-w-[200px]" title="${escapeHtml(baseItem.servicos)}">${escapeHtml(baseItem.servicos)}</span>` : '';
             const gIdHtml = escapeHtml(gId);
             const gIdJs = escapeJsAttr(gId);
+            const proxVencFmt = escapeHtml(proxVenc.vencimento ? proxVenc.vencimento.split('-').reverse().join('/') : '-');
+            const totValFmt = `R$ ${totalValor.toFixed(2).replace('.', ',')}`;
+            const totPagoFmt = `R$ ${totalPago.toFixed(2).replace('.', ',')}`;
 
             tbody.innerHTML += `
                 <tr class="border-b border-gray-100 bg-gray-100/60 hover:bg-gray-100 transition-colors cursor-pointer" onclick="toggleGrupo('${gIdJs}')">
                     <td class="py-3 px-4 text-center"><i id="icon-${gIdHtml}" class="ph ph-caret-right text-gray-500 text-lg transition-transform"></i></td>
-                    <td class="py-3 px-4 text-gray-900 font-bold">${escapeHtml(proxVenc.vencimento ? proxVenc.vencimento.split('-').reverse().join('/') : '-')}</td>
+                    <td class="py-3 px-4 text-gray-900 font-bold">${proxVencFmt}</td>
                     <td class="py-3 px-4 text-center">
                         <span class="px-2 py-1 rounded bg-gray-200 text-[10px] font-bold text-gray-700 whitespace-nowrap">
                             ${escapeHtml(baseItem.categoria || 'Avulso')}
@@ -522,8 +594,8 @@ async function loadFinanceiro() {
                     </td>
                     <td class="py-3 px-4 text-gray-700">${escapeHtml(baseItem.cliente || '-')}</td>
                     <td class="py-3 px-2 text-gray-700 text-center font-bold">${numParcelas}x</td>
-                    <td class="py-3 px-4 font-bold ${corValorGrupo} flex items-center">${tipoFinanceiroAtual === 'baixas' ? iconeTipoGrupo : ''} R$ ${totalValor.toFixed(2).replace('.', ',')}</td>
-                    <td class="py-3 px-4 text-gray-700 font-bold">R$ ${totalPago.toFixed(2).replace('.', ',')}</td>
+                    <td class="py-3 px-4 font-bold ${corValorGrupo} flex items-center">${tipoFinanceiroAtual === 'baixas' ? iconeTipoGrupo : ''} ${totValFmt}</td>
+                    <td class="py-3 px-4 text-gray-700 font-bold">${totPagoFmt}</td>
                     <td class="py-3 px-4"><span class="px-2 py-1 rounded text-[10px] ${badgeMaster} font-bold tracking-wide">${escapeHtml(statusGrupo)}</span></td>
                     <td class="py-3 px-4 text-center whitespace-nowrap" onclick="event.stopPropagation()">
                         <button onclick="abrirReciboGrupo('${gIdJs}')" title="Gerar Recibo do Grupo" class="mx-1 text-gray-400 hover:text-purple-600 transition-colors"><i class="ph ph-receipt text-lg"></i></button>
@@ -534,6 +606,7 @@ async function loadFinanceiro() {
                 </tr>
             `;
 
+            let htmlParcelasMob = '';
             itens.forEach(item => {
                 let displayStatusP = item.status;
                 let badgeCorP = item.status === 'Pago' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700';
@@ -547,16 +620,18 @@ async function loadFinanceiro() {
                 const numParcelaText = item.parcela ? item.parcela.split('/')[0] : '1';
                 const descParcela = `Parcela ${numParcelaText}`;
                 const subIdJs = escapeJsAttr(item.id);
+                const subVencFmt = escapeHtml(item.vencimento ? item.vencimento.split('-').reverse().join('/') : '-');
+                const subValFmt = `R$ ${parseFloat(item.valor_total || 0).toFixed(2).replace('.', ',')}`;
 
                 tbody.innerHTML += `
                     <tr class="border-b border-gray-50 bg-white hidden grupo-child-${gIdHtml} hover:bg-gray-50 transition-colors">
                         <td class="py-2 px-4 text-right"><i class="ph ph-arrow-elbow-down-right text-gray-300 text-lg"></i></td>
-                        <td class="py-2 px-4 text-gray-500 text-sm">${escapeHtml(item.vencimento ? item.vencimento.split('-').reverse().join('/') : '-')}</td>
+                        <td class="py-2 px-4 text-gray-500 text-sm">${subVencFmt}</td>
                         <td class="py-2 px-4 text-center text-gray-400">-</td>
                         <td class="py-2 px-4 text-gray-600 font-medium text-sm pl-8">${escapeHtml(descParcela)}</td>
                         <td class="py-2 px-4 text-gray-400 text-sm">-</td>
                         <td class="py-2 px-2 text-gray-500 text-sm text-center">${escapeHtml(item.parcela || '')}</td>
-                        <td class="py-2 px-4 font-medium ${corValorP} text-sm">R$ ${parseFloat(item.valor_total || 0).toFixed(2).replace('.', ',')}</td>
+                        <td class="py-2 px-4 font-medium ${corValorP} text-sm">${subValFmt}</td>
                         <td class="py-2 px-4 text-gray-600 text-sm">R$ ${parseFloat(item.valor_pago || 0).toFixed(2).replace('.', ',')}</td>
                         <td class="py-2 px-4"><span class="px-2 py-0.5 rounded text-[10px] ${badgeCorP} font-bold">${escapeHtml(displayStatusP)}</span></td>
                         <td class="py-2 px-4 text-center whitespace-nowrap">
@@ -567,9 +642,83 @@ async function loadFinanceiro() {
                         </td>
                     </tr>
                 `;
+
+                htmlParcelasMob += `
+                    <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-gray-50 border border-gray-100">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-xs font-bold text-gray-800">${escapeHtml(item.parcela || descParcela)}</span>
+                                <span class="text-[11px] text-gray-500">${subVencFmt}</span>
+                                <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${badgeCorP}">${escapeHtml(displayStatusP)}</span>
+                            </div>
+                            <span class="text-xs font-bold ${corValorP} block mt-0.5">${subValFmt}</span>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button type="button" onclick="darBaixa('${subIdJs}', '${item.baixado === 'S' ? 'N' : 'S'}', '${escapeJsAttr(item.valor_total)}')" class="p-1.5 rounded-lg ${item.baixado === 'S' ? 'text-blue-600 bg-blue-50' : 'text-green-600 bg-green-100'}" title="${item.baixado === 'S' ? 'Estornar' : 'Dar Baixa'}"><i class="ph ${item.baixado === 'S' ? 'ph-arrow-u-up-left' : 'ph-check-circle'} text-base"></i></button>
+                            <button type="button" onclick="abrirRecibo('${subIdJs}')" class="p-1.5 rounded-lg text-purple-600 bg-purple-50" title="Recibo"><i class="ph ph-receipt text-base"></i></button>
+                            <button type="button" onclick="editarFinanceiro('${subIdJs}')" class="p-1.5 rounded-lg text-blue-600 bg-blue-50" title="Editar"><i class="ph ph-pencil-simple text-base"></i></button>
+                            <button type="button" onclick="deletarFinanceiro('${subIdJs}')" class="p-1.5 rounded-lg text-red-600 bg-red-50" title="Apagar"><i class="ph ph-trash text-base"></i></button>
+                        </div>
+                    </div>
+                `;
             });
+
+            htmlMobile += `
+                <div class="mobile-list-card bg-white rounded-2xl border border-gray-200 shadow-sm p-4 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="text-xs font-bold text-gray-900">${proxVencFmt}</span>
+                            <span class="px-2 py-0.5 rounded bg-gray-100 text-[10px] font-bold text-gray-600">${escapeHtml(baseItem.categoria || 'Avulso')}</span>
+                            <span class="px-2 py-0.5 rounded bg-blue-50 text-blue-600 text-[10px] font-bold">${numParcelas}x</span>
+                        </div>
+                        <span class="px-2.5 py-0.5 rounded-lg text-[10px] ${badgeMaster} font-bold uppercase tracking-wide shrink-0">${escapeHtml(statusGrupo)}</span>
+                    </div>
+
+                    <div>
+                        <h4 class="font-bold text-gray-900 text-sm">${escapeHtml(descMaster)}</h4>
+                        <p class="text-xs text-gray-500 mt-0.5">${escapeHtml(baseItem.cliente || 'Sem cliente/fornecedor')}</p>
+                        ${baseItem.servicos ? `<p class="text-[11px] text-gray-400 mt-0.5">${escapeHtml(baseItem.servicos)}</p>` : ''}
+                    </div>
+
+                    <div class="flex items-center justify-between pt-2 border-t border-gray-100">
+                        <div>
+                            <span class="block text-[10px] text-gray-400 uppercase font-bold">Total (${numParcelas}x)</span>
+                            <span class="text-base font-bold ${corValorGrupo} inline-flex items-center">${tipoFinanceiroAtual === 'baixas' ? iconeTipoGrupo : ''}${totValFmt}</span>
+                        </div>
+                        <div class="text-right">
+                            <span class="block text-[10px] text-gray-400 uppercase font-bold">Pago</span>
+                            <span class="text-xs font-bold text-gray-700">${totPagoFmt}</span>
+                        </div>
+                    </div>
+
+                    <button type="button" onclick="toggleGrupoMobile('${gIdJs}')" class="w-full py-1.5 px-3 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors">
+                        <i id="mob-icon-${gIdHtml}" class="ph ph-caret-right text-sm"></i> Ver ${numParcelas} parcelas
+                    </button>
+
+                    <div id="mob-grupo-child-${gIdHtml}" class="hidden space-y-2 pt-1">
+                        ${htmlParcelasMob}
+                    </div>
+
+                    <div class="flex items-center gap-1.5 pt-2.5 border-t border-gray-100">
+                        <button type="button" onclick="darBaixaGrupo('${gIdJs}', '${isGroupBaixado ? 'N' : 'S'}')" class="flex-1 py-2 px-2.5 rounded-xl ${isGroupBaixado ? 'bg-blue-50 text-blue-600 hover:bg-blue-100' : 'bg-green-100 text-green-700 hover:bg-green-200'} text-xs font-bold flex items-center justify-center gap-1 transition-colors">
+                            <i class="ph ${isGroupBaixado ? 'ph-arrow-u-up-left' : 'ph-check-circle'} text-base"></i> ${isGroupBaixado ? 'Estornar' : 'Baixar Tudo'}
+                        </button>
+                        <button type="button" onclick="abrirReciboGrupo('${gIdJs}')" class="py-2 px-2.5 rounded-xl bg-purple-50 text-purple-600 hover:bg-purple-100 text-xs font-bold flex items-center justify-center transition-colors" title="Recibo do Grupo">
+                            <i class="ph ph-receipt text-base"></i>
+                        </button>
+                        <button type="button" onclick="editarGrupo('${gIdJs}')" class="py-2 px-3 rounded-xl bg-blue-50 text-blue-600 hover:bg-blue-100 text-xs font-bold flex items-center justify-center gap-1 transition-colors">
+                            <i class="ph ph-pencil-simple text-base"></i> Editar
+                        </button>
+                        <button type="button" onclick="deletarGrupo('${gIdJs}')" class="py-2 px-2.5 rounded-xl bg-red-50 text-red-600 hover:bg-red-100 text-xs font-bold flex items-center justify-center transition-colors" title="Apagar Grupo">
+                            <i class="ph ph-trash text-base"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
         }
     });
+
+    if (mobileBox) mobileBox.innerHTML = htmlMobile;
 }
 
 function atualizarResumos(dados) {
@@ -1022,6 +1171,11 @@ function pesquisarFinanceiro() {
             tr[i].style.display = "";
         } else { tr[i].style.display = "none"; }
     }
+
+    document.querySelectorAll('#cards-financeiro-mobile .mobile-list-card').forEach(card => {
+        const txt = (card.textContent || card.innerText).toLowerCase();
+        card.style.display = txt.indexOf(input) > -1 ? '' : 'none';
+    });
 }
 
 // -------------------------------------------------------------------------
