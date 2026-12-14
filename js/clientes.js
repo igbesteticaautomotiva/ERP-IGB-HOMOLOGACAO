@@ -319,6 +319,7 @@ function limparFiltroCardCliente() {
 
 function renderizarClientesFiltrados() {
     const tbody = document.getElementById('tabela-clientes-body');
+    const mobileBox = document.getElementById('cards-clientes-mobile');
     if (!tbody) return;
 
     const termo = (document.getElementById('pesquisa-clientes')?.value || '').toLowerCase().trim();
@@ -382,6 +383,9 @@ function renderizarClientesFiltrados() {
             ? 'Nenhum cliente encontrado para este filtro.'
             : 'Nenhum cliente cadastrado.';
         tbody.innerHTML = `<tr><td colspan="6" class="py-12 text-center text-gray-400"><div class="flex flex-col items-center justify-center"><i class="ph ph-users text-4xl mb-2 text-gray-300"></i><p>${msg}</p></div></td></tr>`;
+        if (mobileBox) {
+            mobileBox.innerHTML = `<div class="bg-white rounded-2xl border border-gray-100 p-8 text-center text-gray-400 shadow-sm"><i class="ph ph-users text-4xl mb-2 text-gray-300 block"></i><p class="text-sm">${msg}</p></div>`;
+        }
         return;
     }
 
@@ -394,6 +398,7 @@ function renderizarClientesFiltrados() {
     };
 
     let html = '';
+    let htmlMobile = '';
     lista.forEach(cli => {
         const idJs = escapeJsAttr(cli.id);
 
@@ -505,9 +510,48 @@ function renderizarClientesFiltrados() {
                 </td>
             </tr>
         `;
+
+        htmlMobile += `
+            <div class="mobile-list-card bg-white rounded-2xl border border-gray-100 shadow-sm p-4 space-y-3">
+                <div class="flex items-start justify-between gap-2.5">
+                    <div class="min-w-0 flex-1">
+                        <h4 class="font-bold text-gray-900 text-sm leading-snug truncate">${escapeHtml(cli.nome)}</h4>
+                        <p class="text-xs text-gray-500 mt-0.5">${escapeHtml(cli.telefone || 'Sem telefone')}</p>
+                        ${cli.email ? `<p class="text-[11px] text-gray-400 truncate">${escapeHtml(cli.email)}</p>` : ''}
+                    </div>
+                    <div class="text-right shrink-0">${badgeRetornoHtml}</div>
+                </div>
+
+                <div>${veiculosChips}</div>
+
+                <div class="grid grid-cols-2 gap-2.5 pt-2.5 border-t border-gray-100 text-xs">
+                    <div class="min-w-0">
+                        <span class="block text-[10px] text-gray-400 uppercase font-bold mb-0.5">Último Serviço</span>
+                        ${ultServicoHtml}
+                    </div>
+                    <div class="text-right">
+                        <span class="block text-[10px] text-gray-400 uppercase font-bold mb-0.5">Resumo</span>
+                        ${resumoGastoHtml}
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2 pt-2.5 border-t border-gray-100">
+                    <button type="button" onclick="abrirModalWhatsappCliente('${idJs}', '${veiculoWppPadraoJs}')" class="flex-1 py-2 px-3 rounded-xl bg-green-100 text-green-700 hover:bg-green-200 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors">
+                        <i class="ph ph-whatsapp-logo text-base"></i> WhatsApp
+                    </button>
+                    <button type="button" onclick="editarCliente('${idJs}')" class="flex-1 py-2 px-3 rounded-xl bg-blue-50 text-blue-600 hover:bg-blue-100 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors">
+                        <i class="ph ph-pencil-simple text-base"></i> Painel
+                    </button>
+                    <button type="button" onclick="deletarCliente('${idJs}')" class="py-2 px-3 rounded-xl bg-red-50 text-red-600 hover:bg-red-100 text-xs font-bold flex items-center justify-center transition-colors" title="Apagar">
+                        <i class="ph ph-trash text-base"></i>
+                    </button>
+                </div>
+            </div>
+        `;
     });
 
     tbody.innerHTML = html;
+    if (mobileBox) mobileBox.innerHTML = htmlMobile;
 }
 
 function pesquisarClientes() {
