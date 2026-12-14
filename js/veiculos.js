@@ -45,14 +45,22 @@ async function loadVeiculos() {
     }
 
     const tbody = document.getElementById('tabela-veiculos-body');
+    const mobileBox = document.getElementById('cards-veiculos-mobile');
     if (!tbody) return;
     
     tbody.innerHTML = '';
+    if (mobileBox) mobileBox.innerHTML = '';
 
     if (data.length === 0) {
         tbody.innerHTML = `<tr><td colspan="7" class="py-12 text-center text-gray-400"><div class="flex flex-col items-center justify-center"><i class="ph ph-car text-4xl mb-3 text-gray-300"></i><p>Nenhum veículo cadastrado.</p></div></td></tr>`;
+        if (mobileBox) {
+            mobileBox.innerHTML = `<div class="bg-white rounded-2xl border border-gray-100 p-8 text-center text-gray-400 shadow-sm"><i class="ph ph-car text-4xl mb-2 text-gray-300 block"></i><p class="text-sm">Nenhum veículo cadastrado.</p></div>`;
+        }
         return;
     }
+
+    let htmlTabela = '';
+    let htmlMobile = '';
 
     data.forEach(vei => {
         let badgeStatus = vei.status === 'Ativo' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700';
@@ -70,10 +78,11 @@ async function loadVeiculos() {
             dataUltimo = dataUltimoRaw.split('-').reverse().join('/');
         }
         
-        let ultServicoHtml = nomeUltimo ? `<span class="font-medium text-gray-800 block">${escapeHtml(nomeUltimo)}</span><span class="text-[10px] text-gray-500">${escapeHtml(dataUltimo)}</span>` : '-';
+        let ultServicoHtml = nomeUltimo ? `<span class="font-medium text-gray-800 block">${escapeHtml(nomeUltimo)}</span><span class="text-[10px] text-gray-500">${escapeHtml(dataUltimo)}</span>` : '<span class="text-gray-400">Sem serviço</span>';
         let categoriaText = vei.categoria === 'Outros' ? 'Geral' : (vei.categoria || 'Não informada');
+        const idJs = escapeJsAttr(vei.id);
 
-        tbody.innerHTML += `
+        htmlTabela += `
             <tr class="border-b border-gray-100 bg-white hover:bg-gray-50 transition-colors">
                 <td class="py-4 px-6">
                     <span class="font-bold text-gray-900 block">${escapeHtml(vei.nome)}</span>
@@ -87,12 +96,48 @@ async function loadVeiculos() {
                 </td>
                 <td class="py-4 px-6 text-gray-600 text-xs">${ultServicoHtml}</td>
                 <td class="py-4 px-6 text-center whitespace-nowrap">
-                    <button onclick="editarVeiculo('${escapeJsAttr(vei.id)}')" class="text-gray-400 hover:text-blue-600 mx-1 transition-colors" title="Editar"><i class="ph ph-pencil-simple text-xl"></i></button>
-                    <button onclick="deletarVeiculo('${escapeJsAttr(vei.id)}')" class="text-gray-400 hover:text-red-600 mx-1 transition-colors" title="Apagar"><i class="ph ph-trash text-xl"></i></button>
+                    <button onclick="editarVeiculo('${idJs}')" class="text-gray-400 hover:text-blue-600 mx-1 transition-colors" title="Editar"><i class="ph ph-pencil-simple text-xl"></i></button>
+                    <button onclick="deletarVeiculo('${idJs}')" class="text-gray-400 hover:text-red-600 mx-1 transition-colors" title="Apagar"><i class="ph ph-trash text-xl"></i></button>
                 </td>
             </tr>
         `;
+
+        htmlMobile += `
+            <div class="mobile-list-card bg-white rounded-2xl border border-gray-100 shadow-sm p-4 space-y-3">
+                <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0 flex-1">
+                        <h4 class="font-bold text-gray-900 text-sm truncate">${escapeHtml(vei.nome)}</h4>
+                        <span class="inline-block text-[10px] font-bold text-blue-500 tracking-wide uppercase">${escapeHtml(categoriaText)}</span>
+                    </div>
+                    <span class="px-2 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider shrink-0 ${badgeStatus}">${escapeHtml(vei.status)}</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5 pt-2.5 border-t border-gray-100 text-xs">
+                    <div class="min-w-0">
+                        <span class="block text-[10px] text-gray-400 uppercase font-bold mb-0.5">Cliente</span>
+                        <span class="font-semibold text-gray-800 block truncate">${escapeHtml(vei.cliente_nome || '-')}</span>
+                        <span class="text-[11px] text-gray-500 block mt-0.5">${escapeHtml(vei.cor || '-')} • ${escapeHtml(vei.ano || '-')}</span>
+                    </div>
+                    <div class="min-w-0 text-right">
+                        <span class="block text-[10px] text-gray-400 uppercase font-bold mb-0.5">Último Serviço</span>
+                        ${ultServicoHtml}
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2 pt-2.5 border-t border-gray-100">
+                    <button type="button" onclick="editarVeiculo('${idJs}')" class="flex-1 py-2 px-3 rounded-xl bg-blue-50 text-blue-600 hover:bg-blue-100 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors">
+                        <i class="ph ph-pencil-simple text-base"></i> Editar / Histórico
+                    </button>
+                    <button type="button" onclick="deletarVeiculo('${idJs}')" class="py-2 px-3 rounded-xl bg-red-50 text-red-600 hover:bg-red-100 text-xs font-bold flex items-center justify-center transition-colors" title="Apagar">
+                        <i class="ph ph-trash text-base"></i>
+                    </button>
+                </div>
+            </div>
+        `;
     });
+
+    tbody.innerHTML = htmlTabela;
+    if (mobileBox) mobileBox.innerHTML = htmlMobile;
 }
 
 // TROCA DE ABAS NO MODAL DO VEÍCULO
@@ -290,4 +335,9 @@ function pesquisarVeiculos() {
             }
         }
     }
+
+    document.querySelectorAll('#cards-veiculos-mobile .mobile-list-card').forEach(card => {
+        const txt = (card.textContent || card.innerText).toLowerCase();
+        card.style.display = txt.indexOf(input) > -1 ? '' : 'none';
+    });
 }
