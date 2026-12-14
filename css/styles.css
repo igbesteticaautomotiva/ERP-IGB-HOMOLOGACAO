@@ -571,6 +571,25 @@ html.dark #view-inicio .rounded-2xl.bg-white {
     -webkit-overflow-scrolling: touch;
 }
 
+/* Cards Mobile das Listas (Modo Escuro) */
+html.dark .mobile-list-card {
+    background-color: var(--dm-surface) !important;
+    border-color: var(--dm-border) !important;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.30) !important;
+}
+
+html.dark .mobile-list-card .bg-gray-100 {
+    background-color: var(--dm-surface-2) !important;
+}
+
+@media (max-width: 767px) {
+    html.dark .bg-transparent.md\:bg-white {
+        background-color: transparent !important;
+        box-shadow: none !important;
+        border-color: transparent !important;
+    }
+}
+
 /* Barra Inferior Mobile (Modo Claro e Escuro) */
 #mobile-bottom-nav .mobile-nav-active {
     color: #2563eb !important;
@@ -610,7 +629,8 @@ html.dark #mobile-bottom-nav .mobile-nav-active {
         font-size: 16px;
     }
 
-    /* Mantém inputs compactos das caixinhas de edição de veículos e recibo confortáveis */
+    /* Mantém inputs compactos das barras de pesquisa, edição de veículos e recibo confortáveis */
+    input[id^="pesquisa-"],
     #cli-lista-veiculos input,
     #cli-lista-veiculos select,
     #modal-recibo input,
