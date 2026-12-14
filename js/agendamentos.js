@@ -1766,6 +1766,10 @@ async function loadAgendamentos() {
             if (tbodyErr) {
                 tbodyErr.innerHTML = `<tr><td colspan="7" class="py-12 text-center text-red-500"><div class="flex flex-col items-center justify-center gap-2"><i class="ph ph-warning-circle text-4xl"></i><p>Não foi possível carregar os agendamentos.</p><button type="button" onclick="loadAgendamentos()" class="px-4 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700">Tentar novamente</button></div></td></tr>`;
             }
+            const mobErr = document.getElementById('cards-agendamentos-mobile');
+            if (mobErr) {
+                mobErr.innerHTML = `<div class="bg-white rounded-2xl border border-red-100 p-6 text-center text-red-500 shadow-sm space-y-2"><i class="ph ph-warning-circle text-4xl block"></i><p class="text-sm">Não foi possível carregar os agendamentos.</p><button type="button" onclick="loadAgendamentos()" class="px-4 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700">Tentar novamente</button></div>`;
+            }
             return;
         }
 
@@ -1815,18 +1819,24 @@ async function loadAgendamentos() {
 
 function renderTabelaLista(data, mostrarData = false) {
     const tbody = document.getElementById('tabela-agendamentos-body');
+    const mobileBox = document.getElementById('cards-agendamentos-mobile');
     if (!tbody) return;
     tbody.innerHTML = '';
+    if (mobileBox) mobileBox.innerHTML = '';
     
     if (!data || data.length === 0) {
         const msgVazio = mostrarData
             ? 'Nenhum agendamento encontrado para este filtro no período.'
             : 'Nenhum agendamento para esta data na tabela.';
         tbody.innerHTML = `<tr><td colspan="7" class="py-12 text-center text-gray-400"><div class="flex flex-col items-center justify-center"><i class="ph ph-calendar-blank text-4xl mb-3 text-gray-300"></i><p>${msgVazio}</p></div></td></tr>`;
+        if (mobileBox) {
+            mobileBox.innerHTML = `<div class="bg-white rounded-2xl border border-gray-100 p-8 text-center text-gray-400 shadow-sm"><i class="ph ph-calendar-blank text-4xl mb-2 text-gray-300 block"></i><p class="text-sm">${msgVazio}</p></div>`;
+        }
         return;
     }
 
     let htmlRows = '';
+    let htmlMobile = '';
     data.forEach(item => {
         const statusSeguro = (item.status || 'Agendado').trim();
         let badgeClass = "bg-gray-200 text-gray-700";
@@ -1836,22 +1846,29 @@ function renderTabelaLista(data, mostrarData = false) {
         else if (statusSeguro === 'Agendado') badgeClass = "bg-[#eaeffc] text-[#6185eb]"; 
 
         let servicosHtml = '-';
+        let servicosChipsMobile = '';
         if (item.servicos) {
             let listaServicos = String(item.servicos).split(',').map(s => s.trim()).filter(s => s);
             if (listaServicos.length > 0) {
                 servicosHtml = '<div class="grid grid-cols-2 gap-x-2 gap-y-1 text-xs">';
                 listaServicos.forEach(srv => { const srvEsc = escapeHtml(srv); servicosHtml += `<span class="truncate" title="${srvEsc}">• ${srvEsc}</span>`; });
                 servicosHtml += '</div>';
+
+                servicosChipsMobile = `<div class="flex flex-wrap gap-1.5 mt-1.5">${listaServicos.map(srv => `<span class="px-2 py-0.5 rounded-md bg-gray-100 text-gray-600 text-[10px] font-bold">${escapeHtml(srv)}</span>`).join('')}</div>`;
             }
         }
 
         let dataLinhaHtml = '';
+        let dataFmtMobile = '';
         if (mostrarData && item.data_agendamento) {
             const dataFmt = escapeHtml(String(item.data_agendamento).split('-').reverse().join('/'));
             dataLinhaHtml = `<span class="text-[11px] font-bold text-blue-600 block mb-0.5">${dataFmt}</span>`;
+            dataFmtMobile = `<span class="text-[11px] font-bold text-blue-600 mr-1.5">${dataFmt}</span>`;
         }
-        let horarioFormatado = item.horario ? escapeHtml(String(item.horario).substring(0, 5)) : '--:--'; 
-        if (item.horario_fim) horarioFormatado += `<br><span class="text-[10px] text-gray-400 font-normal">até ${escapeHtml(String(item.horario_fim).substring(0, 5))}</span>`;
+        const horaIniEsc = item.horario ? escapeHtml(String(item.horario).substring(0, 5)) : '--:--';
+        const horaFimEsc = item.horario_fim ? escapeHtml(String(item.horario_fim).substring(0, 5)) : '';
+        let horarioFormatado = horaIniEsc;
+        if (horaFimEsc) horarioFormatado += `<br><span class="text-[10px] text-gray-400 font-normal">até ${horaFimEsc}</span>`;
         let valorFormatado = formatarNumeroParaMoeda(parseFloat(item.valor_total || 0)) || 'R$ 0,00';
         const itemIdJs = escapeJsAttr(item.id);
 
@@ -1870,31 +1887,79 @@ function renderTabelaLista(data, mostrarData = false) {
                 </td>
             </tr>
         `;
+
+        htmlMobile += `
+            <div class="mobile-list-card bg-white rounded-2xl border border-gray-100 shadow-sm p-4 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5 text-sm font-bold text-gray-900">
+                        <i class="ph ph-clock text-blue-500 text-base"></i>
+                        ${dataFmtMobile}
+                        <span>${horaIniEsc}${horaFimEsc ? ` – ${horaFimEsc}` : ''}</span>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-lg uppercase text-[10px] font-bold tracking-wider shrink-0 ${badgeClass}">${escapeHtml(statusSeguro.toUpperCase())}</span>
+                </div>
+
+                <div>
+                    <h4 class="font-bold text-gray-900 text-sm">${escapeHtml(item.cliente_nome || '-')}</h4>
+                    <p class="text-xs text-gray-500 mt-0.5"><i class="ph ph-car text-gray-400"></i> ${escapeHtml(item.veiculo || 'Sem veículo')}</p>
+                </div>
+
+                <div class="pt-2 border-t border-gray-100">
+                    <p class="text-xs font-bold text-gray-800">${escapeHtml(item.descricao || '-')}</p>
+                    ${servicosChipsMobile}
+                </div>
+
+                <div class="flex items-center justify-between gap-2 pt-2.5 border-t border-gray-100">
+                    <span class="text-base font-bold text-gray-900">${valorFormatado}</span>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="abrirReciboAgendamento('${itemIdJs}')" class="py-1.5 px-2.5 rounded-xl bg-purple-50 text-purple-600 hover:bg-purple-100 text-xs font-bold flex items-center gap-1 transition-colors" title="Gerar Recibo">
+                            <i class="ph ph-receipt text-base"></i> Recibo
+                        </button>
+                        <button type="button" onclick="editarAgendamento('${itemIdJs}')" class="py-1.5 px-3 rounded-xl bg-blue-50 text-blue-600 hover:bg-blue-100 text-xs font-bold flex items-center gap-1 transition-colors">
+                            <i class="ph ph-pencil-simple text-base"></i> Editar
+                        </button>
+                        <button type="button" onclick="deletarAgendamento('${itemIdJs}')" class="py-1.5 px-2.5 rounded-xl bg-red-50 text-red-600 hover:bg-red-100 text-xs font-bold flex items-center justify-center transition-colors" title="Apagar">
+                            <i class="ph ph-trash text-base"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
     });
     tbody.innerHTML = htmlRows;
+    if (mobileBox) mobileBox.innerHTML = htmlMobile;
 }
 
 function renderTabelaOrcamentos(data) {
     const tbody = document.getElementById('tabela-orcamentos-body');
+    const mobileBox = document.getElementById('cards-orcamentos-mobile');
     if (!tbody) return;
     tbody.innerHTML = '';
+    if (mobileBox) mobileBox.innerHTML = '';
     
     if (!data || data.length === 0) {
         tbody.innerHTML = `<tr><td colspan="7" class="py-12 text-center text-gray-400"><div class="flex flex-col items-center justify-center"><i class="ph ph-clipboard-text text-4xl mb-3 text-gray-300"></i><p>Nenhum orçamento cadastrado para esta data.</p></div></td></tr>`;
+        if (mobileBox) {
+            mobileBox.innerHTML = `<div class="bg-white rounded-2xl border border-gray-100 p-8 text-center text-gray-400 shadow-sm"><i class="ph ph-clipboard-text text-4xl mb-2 text-gray-300 block"></i><p class="text-sm">Nenhum orçamento cadastrado para esta data.</p></div>`;
+        }
         return;
     }
 
     let htmlRows = '';
+    let htmlMobile = '';
     data.forEach(item => {
         const statusSeguro = (item.status || 'Orçamento').trim();
         let badgeClass = "bg-[#f3e8ff] text-purple-900 border border-purple-200"; 
         let servicosHtml = '-';
+        let servicosChipsMobile = '';
         if (item.servicos) {
             let listaServicos = String(item.servicos).split(',').map(s => s.trim()).filter(s => s);
             if (listaServicos.length > 0) {
                 servicosHtml = '<div class="grid grid-cols-2 gap-x-2 gap-y-1 text-xs">';
                 listaServicos.forEach(srv => { const srvEsc = escapeHtml(srv); servicosHtml += `<span class="truncate" title="${srvEsc}">• ${srvEsc}</span>`; });
                 servicosHtml += '</div>';
+
+                servicosChipsMobile = `<div class="flex flex-wrap gap-1.5 mt-1.5">${listaServicos.map(srv => `<span class="px-2 py-0.5 rounded-md bg-gray-100 text-gray-600 text-[10px] font-bold">${escapeHtml(srv)}</span>`).join('')}</div>`;
             }
         }
 
@@ -1923,8 +1988,43 @@ function renderTabelaOrcamentos(data) {
                 </td>
             </tr>
         `;
+
+        htmlMobile += `
+            <div class="mobile-list-card bg-white rounded-2xl border border-gray-100 shadow-sm p-4 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-gray-700 flex items-center gap-1"><i class="ph ph-calendar-blank text-purple-600 text-base"></i> ${dataFormatada}</span>
+                    <span class="px-2.5 py-1 rounded-lg uppercase text-[10px] font-bold tracking-wider shrink-0 ${badgeClass}">${escapeHtml(statusSeguro.toUpperCase())}</span>
+                </div>
+
+                <div>
+                    <h4 class="font-bold text-gray-900 text-sm">${escapeHtml(item.cliente_nome || '-')}</h4>
+                    <p class="text-xs text-gray-500 mt-0.5"><i class="ph ph-car text-gray-400"></i> ${escapeHtml(item.veiculo || '-')} ${escapeHtml(subNome)}</p>
+                </div>
+
+                <div class="pt-2 border-t border-gray-100">
+                    <p class="text-xs font-bold text-gray-800">${escapeHtml(item.descricao || '-')}</p>
+                    ${servicosChipsMobile}
+                </div>
+
+                <div class="flex items-center justify-between gap-2 pt-2.5 border-t border-gray-100">
+                    <span class="text-base font-bold text-purple-700">${valorFormatado}</span>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="abrirReciboAgendamento('${orcIdJs}')" class="py-1.5 px-2.5 rounded-xl bg-green-100 text-green-700 hover:bg-green-200 text-xs font-bold flex items-center gap-1 transition-colors" title="Imprimir Recibo">
+                            <i class="ph ph-receipt text-base"></i> Recibo
+                        </button>
+                        <button type="button" onclick="editarAgendamento('${orcIdJs}')" class="py-1.5 px-3 rounded-xl bg-purple-50 text-purple-700 hover:bg-purple-100 text-xs font-bold flex items-center gap-1 transition-colors">
+                            <i class="ph ph-pencil-simple text-base"></i> Editar
+                        </button>
+                        <button type="button" onclick="deletarAgendamento('${orcIdJs}')" class="py-1.5 px-2.5 rounded-xl bg-red-50 text-red-600 hover:bg-red-100 text-xs font-bold flex items-center justify-center transition-colors" title="Apagar">
+                            <i class="ph ph-trash text-base"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
     });
     tbody.innerHTML = htmlRows;
+    if (mobileBox) mobileBox.innerHTML = htmlMobile;
 }
 
 function normalizarHoraHHMM(horaStr) {
@@ -2043,6 +2143,11 @@ function pesquisarAgendamentos() {
         }
     }
     
+    document.querySelectorAll('#cards-agendamentos-mobile .mobile-list-card, #cards-orcamentos-mobile .mobile-list-card').forEach(card => {
+        const txt = (card.textContent || card.innerText || '').toLowerCase();
+        card.style.display = (!input || txt.indexOf(input) > -1) ? '' : 'none';
+    });
+
     let gradeContainer = document.getElementById("grade-agendamentos-body");
     if (gradeContainer) {
         let cards = gradeContainer.querySelectorAll(".grade-slot-card");
