@@ -160,7 +160,7 @@ function renderizarAgendaHojeInicio() {
     if (elData) elData.innerText = `(${inicioFormatarDataBR(hojeStr)})`;
 
     const agsHoje = (inicioCache.agendamentos || [])
-        .filter(a => a.data_agendamento === hojeStr && a.status !== 'Orçamento')
+        .filter(a => a.data_agendamento === hojeStr && a.status !== 'Orçamento' && a.status !== 'Orçamento Recusado')
         .sort((a, b) => String(a.horario || '').localeCompare(String(b.horario || '')));
 
     const ativosHoje = agsHoje.filter(a => a.status !== 'Cancelado');
@@ -612,10 +612,9 @@ window.inicioAbrirNovoAgendamento = async function() {
 };
 
 window.inicioAbrirNovoOrcamento = async function() {
-    if (typeof currentAgenTab !== 'undefined') currentAgenTab = 'orcamentos';
-    if (typeof switchTab === 'function') switchTab('agendamentos', 'AGENDAMENTOS');
-    if (typeof switchAgenTab === 'function') switchAgenTab('orcamentos');
+    if (typeof switchTab === 'function') switchTab('orcamentos', 'ORÇAMENTOS');
     if (typeof openModalOrcamento === 'function') {
+        if (typeof idEditOrcamento !== 'undefined') idEditOrcamento = null;
         await openModalOrcamento();
     }
 };
@@ -629,7 +628,8 @@ window.inicioAbrirNovoFinanceiro = function() {
     if (typeof tipoFinanceiroAtual !== 'undefined') tipoFinanceiroAtual = 'receber';
     if (typeof switchTab === 'function') switchTab('financeiro', 'FINANCEIRO');
     if (typeof switchFinTab === 'function') switchFinTab('receber');
-    if (typeof openModal === 'function') openModal('modal-financeiro');
+    if (typeof abrirModalNovoFinanceiro === 'function') abrirModalNovoFinanceiro();
+    else if (typeof openModal === 'function') openModal('modal-financeiro');
 };
 
 window.inicioIrParaAgendamentosHoje = function(subAba = 'lista') {
@@ -642,9 +642,7 @@ window.inicioIrParaAgendamentosHoje = function(subAba = 'lista') {
 };
 
 window.inicioIrParaOrcamentos = function() {
-    if (typeof currentAgenTab !== 'undefined') currentAgenTab = 'orcamentos';
-    if (typeof switchTab === 'function') switchTab('agendamentos', 'AGENDAMENTOS');
-    if (typeof switchAgenTab === 'function') switchAgenTab('orcamentos');
+    if (typeof switchTab === 'function') switchTab('orcamentos', 'ORÇAMENTOS');
 };
 
 window.inicioIrParaFinanceiro = function(aba = 'receber') {
