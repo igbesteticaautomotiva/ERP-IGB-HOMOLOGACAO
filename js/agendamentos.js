@@ -5,9 +5,35 @@ var dataAtualFiltro = new Date();
 var agendamentosInicializado = false;
 var loadAgendamentosSeq = 0;
 var filtroCardAtivo = null; // null | 'todos' | 'Em Andamento' | 'Finalizado' | 'Cancelado'
+var filtroCardOrcAtivo = null; // null | 'todos' | 'aberto' | 'convertido' | 'recusado'
 var idEditAgendamento = null;
 var idEditOrcamento = null;
 var currentAgenTab = 'lista';
+var agenModoNovoCliente = false;
+var orcModoNovoCliente = false;
+var baseClientesAgenCache = [];
+var baseVeiculosPorCliCache = {};
+const ORC_ORIGEM_STORAGE_KEY = 'igb_orcamentos_origem';
+
+function registrarOrigemOrcamentoLocal(id) {
+    if (!id) return;
+    try {
+        const mapa = JSON.parse(localStorage.getItem(ORC_ORIGEM_STORAGE_KEY) || '{}');
+        mapa[String(id)] = true;
+        localStorage.setItem(ORC_ORIGEM_STORAGE_KEY, JSON.stringify(mapa));
+    } catch (e) {}
+}
+
+function ehRegistroOrigemOrcamento(item) {
+    if (!item) return false;
+    if (item.status === 'Orçamento' || item.status === 'Orçamento Recusado') return true;
+    try {
+        const mapa = JSON.parse(localStorage.getItem(ORC_ORIGEM_STORAGE_KEY) || '{}');
+        if (mapa[String(item.id)]) return true;
+    } catch (e) {}
+    if (item.telefone_cliente && String(item.telefone_cliente).trim() !== '') return true;
+    return false;
+}
 
 var cardsDataInicio = '';
 var cardsDataFim = '';
@@ -40,41 +66,157 @@ function initAgendamentos() {
 }
 
 function switchAgenTab(tab) {
-    currentAgenTab = tab;
+    currentAgenTab = (tab === 'grade') ? 'grade' : 'lista';
     const btnLista = document.getElementById('tab-agen-lista');
     const btnGrade = document.getElementById('tab-agen-grade');
-    const btnOrca = document.getElementById('tab-agen-orcamentos');
     
     const contLista = document.getElementById('container-agen-lista');
     const contGrade = document.getElementById('container-agen-grade');
-    const contOrca = document.getElementById('container-agen-orcamentos'); 
     const contCards = document.getElementById('agen-cards-wrapper');
 
-    if (!btnLista || !btnGrade || !btnOrca) return;
+    if (!btnLista || !btnGrade) return;
 
-    const classBtnAtivo = 'px-6 py-2 rounded-lg bg-blue-600 text-white text-[11px] font-bold tracking-wider transition-colors shadow-sm';
-    const classBtnInativo = 'px-6 py-2 rounded-lg bg-gray-200 text-gray-600 hover:bg-gray-300 text-[11px] font-bold tracking-wider transition-colors shadow-sm';
+    const classBtnAtivo = 'px-5 sm:px-6 py-2 rounded-lg bg-blue-600 text-white text-[11px] font-bold tracking-wider transition-colors shadow-sm whitespace-nowrap';
+    const classBtnInativo = 'px-5 sm:px-6 py-2 rounded-lg bg-gray-200 text-gray-600 hover:bg-gray-300 text-[11px] font-bold tracking-wider transition-colors shadow-sm whitespace-nowrap';
 
     btnLista.className = classBtnInativo;
     btnGrade.className = classBtnInativo;
-    btnOrca.className = classBtnInativo;
 
     if (contLista) { contLista.classList.add('hidden'); contLista.classList.remove('flex'); }
     if (contGrade) contGrade.classList.add('hidden');
-    if (contOrca) { contOrca.classList.add('hidden'); contOrca.classList.remove('flex'); }
+    if (contCards) contCards.classList.add('hidden');
 
-    if (tab === 'lista') {
+    const pageTitle = document.getElementById('page-title');
+    const viewAgenVisivel = !document.getElementById('view-agendamentos')?.classList.contains('hidden');
+
+    if (currentAgenTab === 'lista') {
         btnLista.className = classBtnAtivo;
         if (contLista) { contLista.classList.remove('hidden'); contLista.classList.add('flex'); }
         if (contCards) contCards.classList.remove('hidden');
-    } else if (tab === 'grade') {
+        if (pageTitle && viewAgenVisivel) pageTitle.innerText = 'AGENDAMENTOS';
+    } else if (currentAgenTab === 'grade') {
         btnGrade.className = classBtnAtivo;
         if (contGrade) contGrade.classList.remove('hidden');
-        if (contCards) contCards.classList.add('hidden');
-    } else if (tab === 'orcamentos') {
-        btnOrca.className = classBtnAtivo;
-        if (contOrca) { contOrca.classList.remove('hidden'); contOrca.classList.add('flex'); }
-        if (contCards) contCards.classList.add('hidden');
+        if (pageTitle && viewAgenVisivel) pageTitle.innerText = 'AGENDAMENTOS - GRADE';
+    }
+}
+
+function atualizarVisualCardsOrcamento() {
+    const mapa = [
+        { id: 'card-orc-wrap-todos', tipo: 'todos', ring: 'ring-purple-600', label: 'Total Orçamentos' },
+        { id: 'card-orc-wrap-aberto', tipo: 'aberto', ring: 'ring-[#c0ca33]', label: 'Em Aberto' },
+        { id: 'card-orc-wrap-convertido', tipo: 'convertido', ring: 'ring-[#4ade80]', label: 'Viraram Agenda' },
+        { id: 'card-orc-wrap-recusado', tipo: 'recusado', ring: 'ring-[#b95756]', label: 'Não Aprovados' }
+    ];
+
+    let labelAtivo = '';
+    mapa.forEach(c => {
+        const el = document.getElementById(c.id);
+        if (!el) return;
+        el.classList.remove('ring-2', 'ring-offset-1', c.ring);
+        if (filtroCardOrcAtivo === c.tipo) {
+            el.classList.add('ring-2', 'ring-offset-1', c.ring);
+            labelAtivo = c.label;
+        }
+    });
+
+    const badge = document.getElementById('badge-filtro-orc-ativo');
+    const txtBadge = document.getElementById('texto-filtro-orc-ativo');
+    if (badge && txtBadge) {
+        if (filtroCardOrcAtivo && filtroCardOrcAtivo !== 'todos' && labelAtivo) {
+            txtBadge.innerText = labelAtivo;
+            badge.classList.remove('hidden');
+        } else {
+            badge.classList.add('hidden');
+        }
+    }
+}
+
+window.filtrarPorCardOrcamento = function(tipo) {
+    if (tipo === 'todos' || filtroCardOrcAtivo === tipo) {
+        filtroCardOrcAtivo = null;
+    } else {
+        filtroCardOrcAtivo = tipo;
+    }
+    atualizarVisualCardsOrcamento();
+    loadOrcamentos();
+};
+
+window.limparFiltroCardOrcamento = function() {
+    filtroCardOrcAtivo = null;
+    atualizarVisualCardsOrcamento();
+    loadOrcamentos();
+};
+
+function initOrcamentos() {
+    const inputPesqOrc = document.getElementById('pesquisa-orcamentos');
+    if (inputPesqOrc) inputPesqOrc.value = '';
+    if (!cardsDataInicio) setarMesAtualCards(false);
+    atualizarVisualCardsOrcamento();
+    loadOrcamentos();
+}
+
+async function loadOrcamentos() {
+    if (!supabaseClient) return;
+    if (!cardsDataInicio || !cardsDataFim) {
+        const hoje = new Date();
+        cardsDataInicio = formatarDataParaBanco(new Date(hoje.getFullYear(), hoje.getMonth(), 1));
+        cardsDataFim = formatarDataParaBanco(new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0));
+    }
+
+    try {
+        const { data, error } = await supabaseClient
+            .from('agendamentos')
+            .select('*')
+            .eq('apagado', 'N')
+            .gte('data_agendamento', cardsDataInicio)
+            .lte('data_agendamento', cardsDataFim)
+            .order('data_agendamento', { ascending: false })
+            .order('horario', { ascending: true });
+
+        if (error) {
+            console.error('Erro ao carregar orçamentos:', error);
+            return;
+        }
+
+        const todosPeriodo = Array.isArray(data) ? data : [];
+        const origens = todosPeriodo.filter(item => ehRegistroOrigemOrcamento(item));
+
+        const orcAbertos = origens.filter(i => i.status === 'Orçamento');
+        const orcRecusados = origens.filter(i => i.status === 'Orçamento Recusado');
+        const orcConvertidos = origens.filter(i => i.status !== 'Orçamento' && i.status !== 'Orçamento Recusado');
+
+        const somaVal = (arr) => arr.reduce((acc, i) => acc + parseFloat(i.valor_total || 0), 0);
+        const taxaConv = origens.length > 0 ? Math.round((orcConvertidos.length / origens.length) * 100) : 0;
+
+        const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.innerText = v; };
+        setTxt('card-orc-total', origens.length);
+        setTxt('card-orc-total-val', formatarNumeroParaMoeda(somaVal(origens)));
+        setTxt('card-orc-aberto', orcAbertos.length);
+        setTxt('card-orc-aberto-val', formatarNumeroParaMoeda(somaVal(orcAbertos)));
+        setTxt('card-orc-convertido', orcConvertidos.length);
+        setTxt('card-orc-conversao-txt', `${taxaConv}% • ${formatarNumeroParaMoeda(somaVal(orcConvertidos))}`);
+        setTxt('card-orc-recusado', orcRecusados.length);
+        setTxt('card-orc-recusado-val', formatarNumeroParaMoeda(somaVal(orcRecusados)));
+
+        const [aI, mI, dI] = cardsDataInicio.split('-');
+        const [aF, mF, dF] = cardsDataFim.split('-');
+        setTxt('label-periodo-orc-cards', `${dI}/${mI} a ${dF}/${mF}`);
+        atualizarVisualCardsOrcamento();
+
+        let filtrados = origens;
+        if (filtroCardOrcAtivo === 'aberto') filtrados = orcAbertos;
+        else if (filtroCardOrcAtivo === 'recusado') filtrados = orcRecusados;
+        else if (filtroCardOrcAtivo === 'convertido') filtrados = orcConvertidos;
+
+        renderTabelaOrcamentos(filtrados, true);
+
+        const inputPesqOrc = document.getElementById('pesquisa-orcamentos');
+        if (inputPesqOrc && inputPesqOrc.value.trim() !== '') {
+            pesquisarOrcamentos();
+        }
+    } catch (e) {
+        console.error('Erro inesperado ao carregar orçamentos:', e);
     }
 }
 
@@ -195,47 +337,73 @@ function setarMesAtualCards(fecharModal = true) {
     if (filtroCardAtivo) loadAgendamentos();
 }
 
-function aplicarFiltroCards() {
+async function aplicarFiltroCards() {
     const i = document.getElementById('filtro-card-inicio').value;
     const f = document.getElementById('filtro-card-fim').value;
-    if(!i || !f) { alert('Preencha as duas datas!'); return; }
+    if(!i || !f) {
+        await igbAlert('Preencha a data inicial e a data final para aplicar o filtro.', { titulo: 'Datas obrigatórias', tipo: 'warning' });
+        return;
+    }
     cardsDataInicio = i;
     cardsDataFim = f;
     fecharModalFiltroCards();
     loadCardsAgendamentos();
     if (filtroCardAtivo) loadAgendamentos();
+    loadOrcamentos();
 }
 
 async function loadCardsAgendamentos() {
     if (!supabaseClient) return;
     const { data, error } = await supabaseClient
         .from('agendamentos')
-        .select('status')
+        .select('id, status, valor_total, telefone_cliente')
         .eq('apagado', 'N')
-        .neq('status', 'Orçamento')
         .gte('data_agendamento', cardsDataInicio)
         .lte('data_agendamento', cardsDataFim);
 
     if (error) return console.error('Erro nos cards:', error);
 
+    const todosPeriodo = Array.isArray(data) ? data : [];
+    const apenasAgendamentos = todosPeriodo.filter(item => item.status !== 'Orçamento' && item.status !== 'Orçamento Recusado');
+
     let countAndamento = 0, countFinalizado = 0, countCancelado = 0;
-    if(data) {
-        data.forEach(item => {
-            if(item.status === 'Em Andamento') countAndamento++;
-            if(item.status === 'Finalizado') countFinalizado++;
-            if(item.status === 'Cancelado') countCancelado++;
-        });
-        document.getElementById('card-agen-total').innerText = data.length;
-    } else {
-        document.getElementById('card-agen-total').innerText = 0;
-    }
+    apenasAgendamentos.forEach(item => {
+        if(item.status === 'Em Andamento') countAndamento++;
+        if(item.status === 'Finalizado') countFinalizado++;
+        if(item.status === 'Cancelado') countCancelado++;
+    });
+
+    document.getElementById('card-agen-total').innerText = apenasAgendamentos.length;
     document.getElementById('card-agen-andamento').innerText = countAndamento;
     document.getElementById('card-agen-finalizado').innerText = countFinalizado;
     document.getElementById('card-agen-cancelado').innerText = countCancelado;
+
+    // KPIs exclusivos de Orçamentos no mesmo período
+    const registrosOrc = todosPeriodo.filter(item => ehRegistroOrigemOrcamento(item));
+    const orcAbertos = registrosOrc.filter(i => i.status === 'Orçamento');
+    const orcRecusados = registrosOrc.filter(i => i.status === 'Orçamento Recusado');
+    const orcConvertidos = registrosOrc.filter(i => i.status !== 'Orçamento' && i.status !== 'Orçamento Recusado');
+
+    const somaVal = (arr) => arr.reduce((acc, i) => acc + parseFloat(i.valor_total || 0), 0);
+    const taxaConv = registrosOrc.length > 0 ? Math.round((orcConvertidos.length / registrosOrc.length) * 100) : 0;
+
+    const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.innerText = v; };
+    setTxt('card-orc-total', registrosOrc.length);
+    setTxt('card-orc-total-val', formatarNumeroParaMoeda(somaVal(registrosOrc)));
+    setTxt('card-orc-aberto', orcAbertos.length);
+    setTxt('card-orc-aberto-val', formatarNumeroParaMoeda(somaVal(orcAbertos)));
+    setTxt('card-orc-convertido', orcConvertidos.length);
+    setTxt('card-orc-conversao-txt', `${taxaConv}% • ${formatarNumeroParaMoeda(somaVal(orcConvertidos))}`);
+    setTxt('card-orc-recusado', orcRecusados.length);
+    setTxt('card-orc-recusado-val', formatarNumeroParaMoeda(somaVal(orcRecusados)));
+
     const [aI, mI, dI] = cardsDataInicio.split('-');
     const [aF, mF, dF] = cardsDataFim.split('-');
-    document.getElementById('label-periodo-cards').innerText = `${dI}/${mI} a ${dF}/${mF}`;
+    const periodoTxt = `${dI}/${mI} a ${dF}/${mF}`;
+    setTxt('label-periodo-cards', periodoTxt);
+    setTxt('label-periodo-orc-cards', periodoTxt);
     atualizarVisualCardsFiltro();
+    atualizarVisualCardsOrcamento();
 }
 
 // ==========================================
@@ -289,12 +457,37 @@ async function carregarVeiculosDoCliente(clienteNome, veiculoPreSelecionado = nu
     }
 }
 
+function agenNormTexto(str) {
+    return String(str || '')
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+}
+
+async function carregarBaseClientesEVeiculosAgendamento() {
+    if (!supabaseClient) return;
+    const [{ data: clientes }, { data: veiculos }] = await Promise.all([
+        supabaseClient.from('clientes').select('id, nome, telefone, email, endereco').eq('apagado', 'N').order('nome'),
+        supabaseClient.from('veiculos').select('id, nome, cor, ano, categoria, cliente_nome').eq('apagado', 'N').order('nome')
+    ]);
+
+    baseClientesAgenCache = clientes || [];
+    baseVeiculosPorCliCache = {};
+    (veiculos || []).forEach(v => {
+        const k = agenNormTexto(v.cliente_nome);
+        if (!k) return;
+        if (!baseVeiculosPorCliCache[k]) baseVeiculosPorCliCache[k] = [];
+        baseVeiculosPorCliCache[k].push(v);
+    });
+}
+
 async function carregarDadosFormularioAgendamento() {
     if (!supabaseClient) return;
-    const { data: clientes } = await supabaseClient.from('clientes').select('nome').eq('apagado', 'N').order('nome');
+    await carregarBaseClientesEVeiculosAgendamento();
     const selCliente = document.getElementById('agen-cliente');
     selCliente.innerHTML = '<option value="" disabled selected>Selecione um cliente...</option>';
-    if(clientes) clientes.forEach(cli => {
+    baseClientesAgenCache.forEach(cli => {
         const nomeEsc = escapeHtml(cli.nome);
         selCliente.innerHTML += `<option value="${nomeEsc}">${nomeEsc}</option>`;
     });
@@ -304,6 +497,127 @@ async function carregarDadosFormularioAgendamento() {
     // Esvazia os serviços e avisa que precisa do veículo
     document.getElementById('agen-servicos-container').innerHTML = '<span class="text-xs text-gray-400 font-bold">Selecione o veículo acima para listar os serviços corretos.</span>';
 }
+
+window.alternarModoClienteAgendamento = function(modo) {
+    agenModoNovoCliente = (modo === 'novo');
+
+    const btnCad = document.getElementById('btn-agen-cli-cadastrado');
+    const btnNovo = document.getElementById('btn-agen-cli-novo');
+    const blocoCad = document.getElementById('agen-bloco-cadastrado');
+    const blocoNovo = document.getElementById('agen-bloco-novo-cliente');
+    const alertaDup = document.getElementById('agen-alerta-cli-existente');
+
+    const selCli = document.getElementById('agen-cliente');
+    const selVei = document.getElementById('agen-veiculo');
+    const inpNovoNome = document.getElementById('agen-novo-cli-nome');
+    const inpNovoTel = document.getElementById('agen-novo-cli-telefone');
+    const selNovaCat = document.getElementById('agen-novo-vei-categoria');
+    const inpNovoMod = document.getElementById('agen-novo-vei-modelo');
+
+    const clsAtivo = 'px-3 py-1 rounded-md text-xs font-bold bg-blue-600 text-white shadow-sm transition-colors';
+    const clsInativo = 'px-3 py-1 rounded-md text-xs font-bold text-gray-600 hover:text-gray-900 transition-colors';
+
+    if (agenModoNovoCliente) {
+        if (btnCad) btnCad.className = clsInativo;
+        if (btnNovo) btnNovo.className = clsAtivo;
+        if (blocoCad) blocoCad.classList.add('hidden');
+        if (blocoNovo) blocoNovo.classList.remove('hidden');
+
+        if (selCli) selCli.required = false;
+        if (selVei) selVei.required = false;
+        if (inpNovoNome) inpNovoNome.required = true;
+        if (inpNovoTel) inpNovoTel.required = true;
+        if (selNovaCat) selNovaCat.required = true;
+        if (inpNovoMod) inpNovoMod.required = true;
+
+        const catAtual = selNovaCat ? selNovaCat.value : '';
+        if (catAtual) {
+            carregarServicosDoAgendamento(catAtual);
+        } else {
+            document.getElementById('agen-servicos-container').innerHTML = '<span class="text-xs text-gray-400 font-bold">Selecione a categoria do veículo acima para listar os serviços corretos.</span>';
+        }
+        if (inpNovoNome) inpNovoNome.focus();
+    } else {
+        if (btnCad) btnCad.className = clsAtivo;
+        if (btnNovo) btnNovo.className = clsInativo;
+        if (blocoCad) blocoCad.classList.remove('hidden');
+        if (blocoNovo) blocoNovo.classList.add('hidden');
+        if (alertaDup) alertaDup.classList.add('hidden');
+
+        if (selCli) selCli.required = true;
+        if (selVei) selVei.required = true;
+        if (inpNovoNome) inpNovoNome.required = false;
+        if (inpNovoTel) inpNovoTel.required = false;
+        if (selNovaCat) selNovaCat.required = false;
+        if (inpNovoMod) inpNovoMod.required = false;
+    }
+};
+
+window.verificarDuplicidadeNovoClienteAgendamento = function() {
+    const alertaBox = document.getElementById('agen-alerta-cli-existente');
+    const listaBox = document.getElementById('agen-lista-cli-duplicados');
+    if (!alertaBox || !listaBox) return;
+
+    const nomeDigitado = agenNormTexto(document.getElementById('agen-novo-cli-nome')?.value || '');
+    const telDigitado = (document.getElementById('agen-novo-cli-telefone')?.value || '').replace(/\D/g, '');
+
+    if (nomeDigitado.length < 3 && telDigitado.length < 6) {
+        alertaBox.classList.add('hidden');
+        listaBox.innerHTML = '';
+        return;
+    }
+
+    const matches = baseClientesAgenCache.filter(cli => {
+        const nCli = agenNormTexto(cli.nome);
+        const tCli = (cli.telefone || '').replace(/\D/g, '');
+        const matchTel = telDigitado.length >= 6 && tCli.includes(telDigitado);
+        const matchNome = nomeDigitado.length >= 3 && (nCli.includes(nomeDigitado) || nomeDigitado.includes(nCli));
+        return matchTel || matchNome;
+    }).slice(0, 3);
+
+    if (matches.length === 0) {
+        alertaBox.classList.add('hidden');
+        listaBox.innerHTML = '';
+        return;
+    }
+
+    listaBox.innerHTML = matches.map(cli => {
+        const veis = baseVeiculosPorCliCache[agenNormTexto(cli.nome)] || [];
+        const veisStr = veis.length > 0 ? veis.map(v => v.nome).join(', ') : 'Sem veículo';
+        const nomeJs = escapeJsAttr(cli.nome);
+        return `
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-white border border-yellow-200 rounded-lg px-3 py-2">
+                <div class="min-w-0 flex-1">
+                    <p class="text-xs font-bold text-gray-900 truncate">${escapeHtml(cli.nome)} <span class="font-normal text-gray-500">• ${escapeHtml(cli.telefone || 'Sem tel.')}</span></p>
+                    <p class="text-[10px] text-gray-500 truncate"><i class="ph ph-car"></i> ${escapeHtml(veisStr)}</p>
+                </div>
+                <button type="button" onclick="usarClienteExistenteNoAgendamento('${nomeJs}')" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold shrink-0 transition-colors">
+                    Usar este cadastro
+                </button>
+            </div>
+        `;
+    }).join('');
+
+    alertaBox.classList.remove('hidden');
+};
+
+window.usarClienteExistenteNoAgendamento = async function(nomeCliente) {
+    alternarModoClienteAgendamento('cadastrado');
+    const selCli = document.getElementById('agen-cliente');
+    if (selCli) {
+        selCli.value = nomeCliente;
+        await carregarVeiculosDoCliente(nomeCliente);
+        const selVei = document.getElementById('agen-veiculo');
+        if (selVei) {
+            const opcoesValidas = Array.from(selVei.options).filter(o => o.value);
+            if (opcoesValidas.length === 1) {
+                selVei.value = opcoesValidas[0].value;
+                const cat = opcoesValidas[0].getAttribute('data-categoria');
+                if (cat) await carregarServicosDoAgendamento(cat);
+            }
+        }
+    }
+};
 
 // NOVA FUNÇÃO: Carrega serviços filtrados pela categoria do Veículo no Agendamento
 async function carregarServicosDoAgendamento(categoria, servicosSelecionadosStr = '') {
@@ -378,26 +692,30 @@ function calcularTotalAgendamento() {
 }
 
 async function openModalAgendamentoMaster() {
-    if (currentAgenTab === 'orcamentos') {
-        await openModalOrcamento();
-    } else {
-        await openModalAgendamento();
-    }
+    await openModalAgendamento();
 }
 
 async function openModalAgendamento() {
     await carregarDadosFormularioAgendamento(); 
+    const tituloAgen = document.getElementById('titulo-modal-agendamento');
+    if (tituloAgen) tituloAgen.innerText = idEditAgendamento ? 'Editar Agendamento' : 'Novo Agendamento';
     document.getElementById('modal-agendamento').classList.remove('hidden');
     
+    const tipoWrap = document.getElementById('agen-tipo-cliente-wrap');
+    if (tipoWrap) tipoWrap.classList.toggle('hidden', Boolean(idEditAgendamento));
+
     if (!idEditAgendamento) {
         document.getElementById('form-agendamento').reset();
+        alternarModoClienteAgendamento('cadastrado');
         document.getElementById('agen-data').value = formatarDataParaBanco(dataAtualFiltro);
         document.getElementById('agen-horario').value = "08:00";
-        document.getElementById('agen-horario-fim').value = "";
+        document.getElementById('agen-horario-fim').value = "09:00";
         document.getElementById('agen-status').value = "Agendado";
         document.getElementById('agen-valor').value = "";
         document.getElementById('agen-veiculo').innerHTML = '<option value="" selected>Selecione o cliente primeiro...</option>';
         document.getElementById('agen-servicos-container').innerHTML = '<span class="text-xs text-gray-400 font-bold">Selecione o veículo acima para listar os serviços corretos.</span>';
+    } else {
+        alternarModoClienteAgendamento('cadastrado');
     }
 }
 
@@ -418,6 +736,9 @@ async function abrirModalAgendamentoHorario(hora) {
 function closeModalAgendamento() {
     document.getElementById('modal-agendamento').classList.add('hidden');
     document.getElementById('form-agendamento').reset();
+    alternarModoClienteAgendamento('cadastrado');
+    const tipoWrap = document.getElementById('agen-tipo-cliente-wrap');
+    if (tipoWrap) tipoWrap.classList.remove('hidden');
     idEditAgendamento = null;
 }
 
@@ -585,25 +906,219 @@ function calcularTotalOrcamento() {
     }
 }
 
+function popularSelectClientesOrcamento() {
+    const sel = document.getElementById('orc-cliente-select');
+    if (!sel) return;
+    sel.innerHTML = '<option value="" disabled selected>Selecione um cliente...</option>';
+    baseClientesAgenCache.forEach(cli => {
+        const nomeEsc = escapeHtml(cli.nome);
+        sel.innerHTML += `<option value="${nomeEsc}">${nomeEsc}</option>`;
+    });
+}
+
+window.alternarModoClienteOrcamento = function(modo) {
+    orcModoNovoCliente = (modo === 'novo');
+
+    const btnCad = document.getElementById('btn-orc-cli-cadastrado');
+    const btnNovo = document.getElementById('btn-orc-cli-novo');
+    const blocoCad = document.getElementById('orc-bloco-cadastrado');
+    const blocoNovo = document.getElementById('orc-bloco-novo-cliente');
+    const alertaDup = document.getElementById('orc-alerta-cli-existente');
+
+    const selCli = document.getElementById('orc-cliente-select');
+    const selVei = document.getElementById('orc-veiculo-select');
+    const inpNome = document.getElementById('orc-cliente');
+    const selCat = document.getElementById('orc-veiculo-categoria');
+    const inpVei = document.getElementById('orc-veiculo');
+
+    const clsAtivo = 'px-3 py-1 rounded-md text-xs font-bold bg-purple-600 text-white shadow-sm transition-colors';
+    const clsInativo = 'px-3 py-1 rounded-md text-xs font-bold text-gray-600 hover:text-gray-900 transition-colors';
+
+    if (orcModoNovoCliente) {
+        if (btnCad) btnCad.className = clsInativo;
+        if (btnNovo) btnNovo.className = clsAtivo;
+        if (blocoCad) blocoCad.classList.add('hidden');
+        if (blocoNovo) blocoNovo.classList.remove('hidden');
+
+        if (selCli) selCli.required = false;
+        if (selVei) selVei.required = false;
+        if (inpNome) inpNome.required = true;
+        if (selCat) selCat.required = true;
+        if (inpVei) inpVei.required = true;
+
+        const catAtual = selCat ? selCat.value : '';
+        if (catAtual) {
+            carregarServicosOrcamento(catAtual);
+        } else {
+            document.getElementById('orc-servicos-container').innerHTML = '<span class="text-xs text-gray-400 font-bold">Selecione a Categoria acima para listar os serviços corretos.</span>';
+        }
+        if (inpNome) inpNome.focus();
+    } else {
+        if (btnCad) btnCad.className = clsAtivo;
+        if (btnNovo) btnNovo.className = clsInativo;
+        if (blocoCad) blocoCad.classList.remove('hidden');
+        if (blocoNovo) blocoNovo.classList.add('hidden');
+        if (alertaDup) alertaDup.classList.add('hidden');
+
+        if (selCli) selCli.required = true;
+        if (selVei) selVei.required = true;
+        if (inpNome) inpNome.required = false;
+        if (selCat) selCat.required = false;
+        if (inpVei) inpVei.required = false;
+    }
+};
+
+window.selecionarClienteCadastradoOrcamento = async function(clienteNome, veiculoPreSel = null, servicosJaSel = '') {
+    const selVei = document.getElementById('orc-veiculo-select');
+    if (!selVei) return;
+
+    const cliObj = baseClientesAgenCache.find(c => agenNormTexto(c.nome) === agenNormTexto(clienteNome));
+    document.getElementById('orc-cliente').value = cliObj ? cliObj.nome : (clienteNome || '');
+    const inpTel = document.getElementById('orc-telefone');
+    if (inpTel) {
+        inpTel.value = cliObj ? (cliObj.telefone || '') : '';
+        if (typeof mascaraTelefone === 'function' && inpTel.value) mascaraTelefone(inpTel);
+    }
+
+    const veis = baseVeiculosPorCliCache[agenNormTexto(clienteNome)] || [];
+    selVei.innerHTML = '<option value="" disabled selected>Selecione um veículo...</option>';
+
+    let veiculoAlvo = null;
+    if (veis.length > 0) {
+        veis.forEach(v => {
+            const desc = v.cor ? `${v.nome} (${v.cor})` : v.nome;
+            const catNorm = (!v.categoria || v.categoria === 'Outros') ? 'Geral' : v.categoria;
+            const isSel = veiculoPreSel && agenNormTexto(v.nome) === agenNormTexto(veiculoPreSel);
+            if (isSel) veiculoAlvo = v;
+            selVei.innerHTML += `<option value="${escapeHtml(v.nome)}" data-categoria="${escapeHtml(catNorm)}" data-cor="${escapeHtml(v.cor || '')}" data-ano="${escapeHtml(v.ano || '')}" ${isSel ? 'selected' : ''}>${escapeHtml(desc)}</option>`;
+        });
+
+        // Se só tem 1 veículo cadastrado e nenhum foi pré-selecionado, já escolhe automaticamente!
+        if (!veiculoAlvo && !veiculoPreSel && veis.length === 1) {
+            veiculoAlvo = veis[0];
+            selVei.value = veiculoAlvo.nome;
+        }
+    } else {
+        selVei.innerHTML = '<option value="" disabled selected>Nenhum veículo cadastrado para este cliente</option>';
+    }
+
+    if (veiculoPreSel && !veiculoAlvo) {
+        const preEsc = escapeHtml(veiculoPreSel);
+        selVei.innerHTML += `<option value="${preEsc}" data-categoria="Geral" data-cor="" data-ano="" selected>${preEsc} (Não cadastrado)</option>`;
+        selVei.value = veiculoPreSel;
+        veiculoAlvo = { nome: veiculoPreSel, categoria: 'Geral', cor: '', ano: '' };
+    }
+
+    if (veiculoAlvo) {
+        await selecionarVeiculoCadastradoOrcamento(veiculoAlvo.nome, servicosJaSel);
+    } else {
+        document.getElementById('orc-veiculo').value = '';
+        document.getElementById('orc-veiculo-cor').value = '';
+        document.getElementById('orc-veiculo-ano').value = '';
+        document.getElementById('orc-veiculo-categoria').value = '';
+        document.getElementById('orc-servicos-container').innerHTML = '<span class="text-xs text-gray-400 font-bold">Selecione o veículo acima para listar os serviços corretos.</span>';
+    }
+};
+
+window.selecionarVeiculoCadastradoOrcamento = async function(veiculoNome, servicosJaSel = '') {
+    const selVei = document.getElementById('orc-veiculo-select');
+    if (!selVei) return;
+    const opt = Array.from(selVei.options).find(o => o.value === veiculoNome) || selVei.options[selVei.selectedIndex];
+    if (!opt || !opt.value) return;
+
+    const cat = opt.getAttribute('data-categoria') || 'Geral';
+    const cor = opt.getAttribute('data-cor') || '';
+    const ano = opt.getAttribute('data-ano') || '';
+
+    document.getElementById('orc-veiculo').value = opt.value;
+    document.getElementById('orc-veiculo-cor').value = cor;
+    document.getElementById('orc-veiculo-ano').value = ano;
+    document.getElementById('orc-veiculo-categoria').value = cat;
+
+    await carregarServicosOrcamento(cat, servicosJaSel);
+};
+
+window.verificarDuplicidadeNovoClienteOrcamento = function() {
+    const alertaBox = document.getElementById('orc-alerta-cli-existente');
+    const listaBox = document.getElementById('orc-lista-cli-duplicados');
+    if (!alertaBox || !listaBox) return;
+
+    const nomeDigitado = agenNormTexto(document.getElementById('orc-cliente')?.value || '');
+    const telDigitado = (document.getElementById('orc-telefone')?.value || '').replace(/\D/g, '');
+
+    if (nomeDigitado.length < 3 && telDigitado.length < 6) {
+        alertaBox.classList.add('hidden');
+        listaBox.innerHTML = '';
+        return;
+    }
+
+    const matches = baseClientesAgenCache.filter(cli => {
+        const nCli = agenNormTexto(cli.nome);
+        const tCli = (cli.telefone || '').replace(/\D/g, '');
+        const matchTel = telDigitado.length >= 6 && tCli.includes(telDigitado);
+        const matchNome = nomeDigitado.length >= 3 && (nCli.includes(nomeDigitado) || nomeDigitado.includes(nCli));
+        return matchTel || matchNome;
+    }).slice(0, 3);
+
+    if (matches.length === 0) {
+        alertaBox.classList.add('hidden');
+        listaBox.innerHTML = '';
+        return;
+    }
+
+    listaBox.innerHTML = matches.map(cli => {
+        const veis = baseVeiculosPorCliCache[agenNormTexto(cli.nome)] || [];
+        const veisStr = veis.length > 0 ? veis.map(v => v.nome).join(', ') : 'Sem veículo';
+        const nomeJs = escapeJsAttr(cli.nome);
+        return `
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-white border border-yellow-200 rounded-lg px-3 py-2">
+                <div class="min-w-0 flex-1">
+                    <p class="text-xs font-bold text-gray-900 truncate">${escapeHtml(cli.nome)} <span class="font-normal text-gray-500">• ${escapeHtml(cli.telefone || 'Sem tel.')}</span></p>
+                    <p class="text-[10px] text-gray-500 truncate"><i class="ph ph-car"></i> ${escapeHtml(veisStr)}</p>
+                </div>
+                <button type="button" onclick="usarClienteExistenteNoOrcamento('${nomeJs}')" class="px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-bold shrink-0 transition-colors">
+                    Usar este cadastro
+                </button>
+            </div>
+        `;
+    }).join('');
+
+    alertaBox.classList.remove('hidden');
+};
+
+window.usarClienteExistenteNoOrcamento = async function(nomeCliente) {
+    alternarModoClienteOrcamento('cadastrado');
+    const selCli = document.getElementById('orc-cliente-select');
+    if (selCli) {
+        selCli.value = nomeCliente;
+        await selecionarClienteCadastradoOrcamento(nomeCliente);
+    }
+};
+
 async function openModalOrcamento() {
+    await carregarBaseClientesEVeiculosAgendamento();
+    popularSelectClientesOrcamento();
+    const tituloOrc = document.getElementById('titulo-modal-orcamento');
+    if (tituloOrc) tituloOrc.innerText = idEditOrcamento ? 'Editar Orçamento' : 'Novo Orçamento';
     document.getElementById('modal-orcamento').classList.remove('hidden');
-    
+
     if (!idEditOrcamento) {
         document.getElementById('form-orcamento').reset();
+        alternarModoClienteOrcamento('cadastrado');
         document.getElementById('orc-data').value = formatarDataParaBanco(dataAtualFiltro);
         document.getElementById('orc-status').value = "Orçamento";
         document.getElementById('orc-is-agendamento').checked = false;
         toggleOrcamentoAgendar();
-        
-        // Categoria Default vazia pedindo para selecionar
+        document.getElementById('orc-veiculo-select').innerHTML = '<option value="" selected>Selecione o cliente primeiro...</option>';
         document.getElementById('orc-veiculo-categoria').value = "";
-        document.getElementById('orc-servicos-container').innerHTML = '<span class="text-xs text-gray-400 font-bold">Selecione a Categoria acima para listar os serviços corretos.</span>';
+        document.getElementById('orc-servicos-container').innerHTML = '<span class="text-xs text-gray-400 font-bold">Selecione o veículo acima para listar os serviços corretos.</span>';
     }
 }
 
 function closeModalOrcamento() {
     document.getElementById('modal-orcamento').classList.add('hidden');
     document.getElementById('form-orcamento').reset();
+    alternarModoClienteOrcamento('cadastrado');
     idEditOrcamento = null;
 }
 
@@ -613,21 +1128,28 @@ async function toggleOrcamentoAgendar() {
     const statusField = document.getElementById('orc-status');
     const btnSalvar = document.getElementById('btn-salvar-orc');
 
+    const inpOrcIni = document.getElementById('orc-horario');
+    const inpOrcFim = document.getElementById('orc-horario-fim');
+
     if (isAgendar) {
         section.classList.remove('hidden');
         statusField.value = 'Agendado';
-        btnSalvar.innerHTML = 'Aprovar e Auto-Cadastrar Cliente';
+        statusField.disabled = true;
+        btnSalvar.innerHTML = 'Aprovar e Agendar';
         btnSalvar.classList.remove('bg-purple-600', 'hover:bg-purple-700');
         btnSalvar.classList.add('bg-blue-600', 'hover:bg-blue-700');
+        if (inpOrcIni) inpOrcIni.required = true;
+        if (inpOrcFim) inpOrcFim.required = true;
         await carregarMiniGradeOrcamento();
     } else {
         section.classList.add('hidden');
-        statusField.value = 'Orçamento';
+        statusField.disabled = false;
+        if (statusField.value === 'Agendado') statusField.value = 'Orçamento';
         btnSalvar.innerHTML = 'Salvar Orçamento';
         btnSalvar.classList.add('bg-purple-600', 'hover:bg-purple-700');
         btnSalvar.classList.remove('bg-blue-600', 'hover:bg-blue-700');
-        document.getElementById('orc-horario').value = '';
-        document.getElementById('orc-horario-fim').value = '';
+        if (inpOrcIni) { inpOrcIni.required = false; inpOrcIni.value = ''; }
+        if (inpOrcFim) { inpOrcFim.required = false; inpOrcFim.value = ''; }
     }
 }
 
@@ -650,6 +1172,7 @@ async function carregarMiniGradeOrcamento() {
         .eq('apagado', 'N')
         .eq('data_agendamento', dateVal)
         .neq('status', 'Orçamento')
+        .neq('status', 'Orçamento Recusado')
         .neq('status', 'Cancelado'); 
 
     if (error) {
@@ -712,12 +1235,66 @@ async function salvarOrcamento(event) {
     let hInicio = isAgendamento ? document.getElementById('orc-horario').value : '08:00';
     let hFim = isAgendamento ? document.getElementById('orc-horario-fim').value : null;
 
-    let cliNome = document.getElementById('orc-cliente').value.trim();
-    let cliTel = document.getElementById('orc-telefone').value.trim();
-    let veiModelo = document.getElementById('orc-veiculo').value.trim();
-    let veiCor = document.getElementById('orc-veiculo-cor').value.trim();
-    let veiAno = document.getElementById('orc-veiculo-ano').value.trim();
-    let veiCategoria = document.getElementById('orc-veiculo-categoria').value; // Captura a categoria
+    if (isAgendamento) {
+        if (!hInicio || !hFim) {
+            await igbAlert('Para transformar o orçamento em agendamento, informe o horário de Início e o horário de Fim.', { titulo: 'Horário obrigatório', tipo: 'warning' });
+            return;
+        }
+        if (hFim <= hInicio) {
+            await igbAlert('O horário de Fim precisa ser maior que o horário de Início.', { titulo: 'Horário inválido', tipo: 'warning' });
+            document.getElementById('orc-horario-fim')?.focus();
+            return;
+        }
+    }
+
+    let cliNome = orcModoNovoCliente
+        ? (document.getElementById('orc-cliente').value || '').trim()
+        : (document.getElementById('orc-cliente-select')?.value || document.getElementById('orc-cliente').value || '').trim();
+    let cliTel = (document.getElementById('orc-telefone').value || '').trim();
+    let veiModelo = orcModoNovoCliente
+        ? (document.getElementById('orc-veiculo').value || '').trim()
+        : (document.getElementById('orc-veiculo-select')?.value || document.getElementById('orc-veiculo').value || '').trim();
+    let veiCor = (document.getElementById('orc-veiculo-cor').value || '').trim();
+    let veiAno = (document.getElementById('orc-veiculo-ano').value || '').trim();
+    let veiCategoria = document.getElementById('orc-veiculo-categoria').value || 'Geral';
+
+    if (!cliNome) {
+        await igbAlert('Selecione um cliente cadastrado ou informe o nome do novo cliente.', { titulo: 'Cliente obrigatório', tipo: 'warning' });
+        return;
+    }
+    if (orcModoNovoCliente && !veiModelo) {
+        await igbAlert('Informe o modelo do veículo do cliente.', { titulo: 'Veículo obrigatório', tipo: 'warning' });
+        document.getElementById('orc-veiculo')?.focus();
+        return;
+    }
+
+    // Se for cliente novo e já existir cadastro exato, permite Cancelar (voltar), Vincular ou Criar novo
+    if (orcModoNovoCliente && !idEditOrcamento) {
+        const telDigitos = cliTel.replace(/\D/g, '');
+        const duplicado = baseClientesAgenCache.find(cli => {
+            const nIgual = agenNormTexto(cli.nome) === agenNormTexto(cliNome);
+            const tCli = (cli.telefone || '').replace(/\D/g, '');
+            const tIgual = telDigitos.length >= 10 && tCli === telDigitos;
+            return nIgual || tIgual;
+        });
+        if (duplicado) {
+            const escolha = await igbChoice(
+                `Já existe um cliente cadastrado com estes dados:\n\n• ${duplicado.nome} (${duplicado.telefone || 'sem telefone'})\n\nComo deseja prosseguir?`,
+                {
+                    titulo: 'Cliente já cadastrado na base',
+                    tipo: 'warning',
+                    textoPrimario: 'Vincular ao existente',
+                    textoSecundario: 'Criar novo',
+                    textoCancelar: 'Cancelar'
+                }
+            );
+            if (escolha === 'cancel') return;
+            if (escolha === 'primary') {
+                cliNome = duplicado.nome;
+                if (!cliTel && duplicado.telefone) cliTel = duplicado.telefone;
+            }
+        }
+    }
 
     if (isAgendamento) {
         if (cliNome) {
@@ -730,7 +1307,7 @@ async function salvarOrcamento(event) {
                 if (!veiExistente || veiExistente.length === 0) {
                     await supabaseClient.from('veiculos').insert([{
                         nome: veiModelo,
-                        categoria: veiCategoria || 'Geral', // Salva Categoria Automatica
+                        categoria: veiCategoria || 'Geral',
                         cliente_nome: cliNome,
                         cor: veiCor,
                         ano: veiAno,
@@ -742,19 +1319,20 @@ async function salvarOrcamento(event) {
         }
     }
 
+    const statusFinalOrc = isAgendamento ? 'Agendado' : (document.getElementById('orc-status').value || 'Orçamento');
     const orcamento = {
         data_agendamento: document.getElementById('orc-data').value,
         horario: hInicio || '08:00', 
         horario_fim: hFim ? hFim : null, 
         cliente_nome: cliNome,
-        telefone_cliente: cliTel,
+        telefone_cliente: cliTel || '-',
         veiculo: veiModelo,
         cor_veiculo: veiCor,   
         ano_veiculo: veiAno,   
         descricao: document.getElementById('orc-descricao').value,
         servicos: servicosSelecionados, 
         valor_total: valorCalculado,
-        status: document.getElementById('orc-status').value,
+        status: statusFinalOrc,
         apagado: 'N'
     };
 
@@ -765,8 +1343,9 @@ async function salvarOrcamento(event) {
     if (idEditOrcamento) {
         await supabaseClient.from('agendamentos').update(orcamento).eq('id', idEditOrcamento);
         salvarCategoriaOrcamentoLocal(idEditOrcamento, veiCategoria);
+        registrarOrigemOrcamentoLocal(idEditOrcamento);
         if (orcamento.status === 'Agendado' || orcamento.status === 'Em Andamento' || orcamento.status === 'Finalizado') {
-            const { data: finData } = await supabaseClient.from('financeiro').select('id').eq('agendamento_id', idEditOrcamento).single();
+            const { data: finData } = await supabaseClient.from('financeiro').select('id').eq('agendamento_id', idEditOrcamento).eq('apagado', 'N').maybeSingle();
             if (!finData) {
                 const geradorId = typeof gerarIdGrupo === 'function' ? gerarIdGrupo() : Date.now().toString();
                 const novoFinanceiro = { tipo: 'receber', categoria: 'Agendamento', descricao: orcamento.descricao, servicos: orcamento.servicos, cliente: orcamento.cliente_nome, vencimento: orcamento.data_agendamento, valor_total: orcamento.valor_total, valor_pago: 0, status: 'Pendente', forma_pagamento: 'A Combinar', apagado: 'N', baixado: 'N', parcela: '1/1', grupo_id: geradorId, agendamento_id: idEditOrcamento };
@@ -777,8 +1356,9 @@ async function salvarOrcamento(event) {
         const { data: insertedData } = await supabaseClient.from('agendamentos').insert([orcamento]).select();
         if (insertedData && insertedData.length > 0) {
             salvarCategoriaOrcamentoLocal(insertedData[0].id, veiCategoria);
+            registrarOrigemOrcamentoLocal(insertedData[0].id);
         }
-        if (insertedData && insertedData.length > 0 && orcamento.status !== 'Orçamento' && orcamento.status !== 'Cancelado') {
+        if (insertedData && insertedData.length > 0 && orcamento.status !== 'Orçamento' && orcamento.status !== 'Orçamento Recusado' && orcamento.status !== 'Cancelado') {
             const novoId = insertedData[0].id;
             const geradorId = typeof gerarIdGrupo === 'function' ? gerarIdGrupo() : Date.now().toString();
             const novoFinanceiro = { tipo: 'receber', categoria: 'Agendamento', descricao: orcamento.descricao, servicos: orcamento.servicos, cliente: orcamento.cliente_nome, vencimento: orcamento.data_agendamento, valor_total: orcamento.valor_total, valor_pago: 0, status: 'Pendente', forma_pagamento: 'A Combinar', apagado: 'N', baixado: 'N', parcela: '1/1', grupo_id: geradorId, agendamento_id: novoId };
@@ -795,6 +1375,7 @@ async function salvarOrcamento(event) {
         }
     }
     loadAgendamentos();
+    loadOrcamentos();
     if (typeof loadClientes === 'function') loadClientes();
     if (typeof loadVeiculos === 'function') loadVeiculos();
     if (typeof loadFinanceiro === 'function') loadFinanceiro();
@@ -867,14 +1448,120 @@ async function salvarAgendamento(event) {
     let valorPuro = document.getElementById('agen-valor').value || '0';
     let valorCalculado = parseFloat(valorPuro.replace('R$', '').replace(/\./g, '').replace(',', '.').trim()) || 0;
     
+    let hInicioAgen = document.getElementById('agen-horario').value;
     let hFim = document.getElementById('agen-horario-fim').value;
+
+    if (!hInicioAgen || !hFim) {
+        await igbAlert('Preencha tanto o horário de Início quanto o horário de Fim do agendamento.', { titulo: 'Horário obrigatório', tipo: 'warning' });
+        if (!hFim) document.getElementById('agen-horario-fim')?.focus();
+        return;
+    }
+    if (hFim <= hInicioAgen) {
+        await igbAlert('O horário de Fim precisa ser maior que o horário de Início.', { titulo: 'Horário inválido', tipo: 'warning' });
+        document.getElementById('agen-horario-fim')?.focus();
+        return;
+    }
+
+    let clienteNomeFinal = document.getElementById('agen-cliente').value;
+    let veiculoNomeFinal = document.getElementById('agen-veiculo').value;
+
+    // Fluxo Novo Cliente (Sem Cadastro) dentro do Agendamento
+    if (agenModoNovoCliente && !idEditAgendamento) {
+        const novoNome = (document.getElementById('agen-novo-cli-nome')?.value || '').trim();
+        const novoTel = (document.getElementById('agen-novo-cli-telefone')?.value || '').trim();
+        const telDigitos = novoTel.replace(/\D/g, '');
+        const novaCat = document.getElementById('agen-novo-vei-categoria')?.value || '';
+        const novoModelo = (document.getElementById('agen-novo-vei-modelo')?.value || '').trim();
+        const novaCor = (document.getElementById('agen-novo-vei-cor')?.value || '').trim();
+        const novoAno = (document.getElementById('agen-novo-vei-ano')?.value || '').trim();
+
+        if (!novoNome) {
+            await igbAlert('Informe o nome completo do novo cliente.', { titulo: 'Campo obrigatório', tipo: 'warning' });
+            document.getElementById('agen-novo-cli-nome')?.focus();
+            return;
+        }
+        if (telDigitos.length < 10) {
+            await igbAlert('Informe um telefone válido com DDD (10 ou 11 números).', { titulo: 'Telefone inválido', tipo: 'warning' });
+            document.getElementById('agen-novo-cli-telefone')?.focus();
+            return;
+        }
+        if (!novaCat) {
+            await igbAlert('Selecione a categoria do veículo para listar os serviços.', { titulo: 'Categoria obrigatória', tipo: 'warning' });
+            document.getElementById('agen-novo-vei-categoria')?.focus();
+            return;
+        }
+        if (!novoModelo) {
+            await igbAlert('Informe o modelo do veículo do cliente.', { titulo: 'Veículo obrigatório', tipo: 'warning' });
+            document.getElementById('agen-novo-vei-modelo')?.focus();
+            return;
+        }
+
+        // Valida duplicidade exata de nome ou telefone antes de inserir
+        const duplicado = baseClientesAgenCache.find(cli => {
+            const nIgual = agenNormTexto(cli.nome) === agenNormTexto(novoNome);
+            const tCli = (cli.telefone || '').replace(/\D/g, '');
+            const tIgual = telDigitos.length >= 10 && tCli === telDigitos;
+            return nIgual || tIgual;
+        });
+
+        let escolhaDuplicado = 'secondary';
+        if (duplicado) {
+            escolhaDuplicado = await igbChoice(
+                `Já existe um cliente cadastrado com estes dados:\n\n• ${duplicado.nome} (${duplicado.telefone || 'sem telefone'})\n\nComo deseja prosseguir?`,
+                {
+                    titulo: 'Cliente já cadastrado na base',
+                    tipo: 'warning',
+                    textoPrimario: 'Vincular ao existente',
+                    textoSecundario: 'Criar novo',
+                    textoCancelar: 'Cancelar'
+                }
+            );
+            if (escolhaDuplicado === 'cancel') return;
+        }
+
+        if (duplicado && escolhaDuplicado === 'primary') {
+            clienteNomeFinal = duplicado.nome;
+        } else {
+            clienteNomeFinal = novoNome;
+            const { error: errCli } = await supabaseClient.from('clientes').insert([{
+                nome: clienteNomeFinal,
+                telefone: novoTel,
+                apagado: 'N'
+            }]);
+            if (errCli) {
+                console.error('Erro ao cadastrar novo cliente no agendamento:', errCli);
+                await igbAlert('Não foi possível cadastrar o novo cliente. Tente novamente.', { titulo: 'Erro ao salvar', tipo: 'danger' });
+                return;
+            }
+        }
+
+        veiculoNomeFinal = novoModelo;
+        const { data: veiJaExiste } = await supabaseClient
+            .from('veiculos')
+            .select('id')
+            .eq('cliente_nome', clienteNomeFinal)
+            .eq('nome', veiculoNomeFinal)
+            .eq('apagado', 'N');
+
+        if (!veiJaExiste || veiJaExiste.length === 0) {
+            await supabaseClient.from('veiculos').insert([{
+                nome: veiculoNomeFinal,
+                categoria: novaCat || 'Geral',
+                cliente_nome: clienteNomeFinal,
+                cor: novaCor,
+                ano: novoAno,
+                status: 'Ativo',
+                apagado: 'N'
+            }]);
+        }
+    }
 
     const agendamento = {
         data_agendamento: document.getElementById('agen-data').value,
         horario: document.getElementById('agen-horario').value,
         horario_fim: hFim ? hFim : null,
-        cliente_nome: document.getElementById('agen-cliente').value,
-        veiculo: document.getElementById('agen-veiculo').value,
+        cliente_nome: clienteNomeFinal,
+        veiculo: veiculoNomeFinal,
         descricao: document.getElementById('agen-descricao').value,
         servicos: servicosSelecionados, 
         valor_total: valorCalculado,
@@ -957,34 +1644,54 @@ async function editarAgendamento(id) {
     const { data } = await supabaseClient.from('agendamentos').select('*').eq('id', id).single();
     if (data) {
         
-        if (data.status === 'Orçamento') {
+        if (data.status === 'Orçamento' || data.status === 'Orçamento Recusado') {
             idEditOrcamento = id;
-            
+            const tituloOrc = document.getElementById('titulo-modal-orcamento');
+            if (tituloOrc) tituloOrc.innerText = 'Editar Orçamento';
+            await carregarBaseClientesEVeiculosAgendamento();
+            popularSelectClientesOrcamento();
+
             document.getElementById('orc-data').value = data.data_agendamento;
-            document.getElementById('orc-cliente').value = data.cliente_nome || '';
-            const inputOrcTel = document.getElementById('orc-telefone');
-            inputOrcTel.value = data.telefone_cliente || '';
-            if (typeof mascaraTelefone === 'function' && inputOrcTel.value) mascaraTelefone(inputOrcTel);
-            document.getElementById('orc-veiculo').value = data.veiculo || '';
-            document.getElementById('orc-veiculo-cor').value = data.cor_veiculo || '';
-            document.getElementById('orc-veiculo-ano').value = data.ano_veiculo || '';
             document.getElementById('orc-descricao').value = data.descricao || '';
             document.getElementById('orc-valor').value = formatarNumeroParaMoeda(data.valor_total || 0);
             document.getElementById('orc-status').value = data.status;
-            
+
             document.getElementById('orc-is-agendamento').checked = false;
             toggleOrcamentoAgendar();
 
-            // Detecta automaticamente a categoria correta do orçamento (cache local, veículo cadastrado ou serviços/valor)
             const categoriaDetectada = await detectarCategoriaOrcamento(data);
-            document.getElementById('orc-veiculo-categoria').value = categoriaDetectada;
-            await carregarServicosOrcamento(categoriaDetectada, data.servicos || '');
-            
+            const cliEncontrado = baseClientesAgenCache.find(c => agenNormTexto(c.nome) === agenNormTexto(data.cliente_nome));
+
+            if (cliEncontrado) {
+                alternarModoClienteOrcamento('cadastrado');
+                const selCli = document.getElementById('orc-cliente-select');
+                if (selCli) selCli.value = cliEncontrado.nome;
+                await selecionarClienteCadastradoOrcamento(cliEncontrado.nome, data.veiculo || null, data.servicos || '');
+                document.getElementById('orc-veiculo-categoria').value = categoriaDetectada;
+                await carregarServicosOrcamento(categoriaDetectada, data.servicos || '');
+            } else {
+                alternarModoClienteOrcamento('novo');
+                document.getElementById('orc-cliente').value = data.cliente_nome || '';
+                const inputOrcTel = document.getElementById('orc-telefone');
+                inputOrcTel.value = (data.telefone_cliente && data.telefone_cliente !== '-') ? data.telefone_cliente : '';
+                if (typeof mascaraTelefone === 'function' && inputOrcTel.value) mascaraTelefone(inputOrcTel);
+                document.getElementById('orc-veiculo').value = data.veiculo || '';
+                document.getElementById('orc-veiculo-cor').value = data.cor_veiculo || '';
+                document.getElementById('orc-veiculo-ano').value = data.ano_veiculo || '';
+                document.getElementById('orc-veiculo-categoria').value = categoriaDetectada;
+                await carregarServicosOrcamento(categoriaDetectada, data.servicos || '');
+            }
+
             document.getElementById('modal-orcamento').classList.remove('hidden');
 
         } else {
             idEditAgendamento = id; 
+            const tituloAgen = document.getElementById('titulo-modal-agendamento');
+            if (tituloAgen) tituloAgen.innerText = 'Editar Agendamento';
             await carregarDadosFormularioAgendamento();
+            alternarModoClienteAgendamento('cadastrado');
+            const tipoWrap = document.getElementById('agen-tipo-cliente-wrap');
+            if (tipoWrap) tipoWrap.classList.add('hidden');
 
             document.getElementById('agen-data').value = data.data_agendamento;
             document.getElementById('agen-horario').value = data.horario.substring(0,5);
@@ -1011,7 +1718,13 @@ async function editarAgendamento(id) {
 }
 
 async function deletarAgendamento(id) {
-    if(confirm('Tem certeza que deseja apagar este registro?')) {
+    const confirmado = await igbConfirm('Tem certeza que deseja apagar este registro? O lançamento financeiro vinculado também será removido.', {
+        titulo: 'Excluir registro',
+        tipo: 'danger',
+        textoConfirmar: 'Sim, apagar',
+        textoCancelar: 'Cancelar'
+    });
+    if (confirmado) {
         const { data: agenAlvo } = await supabaseClient
             .from('agendamentos')
             .select('cliente_nome, veiculo')
@@ -1026,6 +1739,7 @@ async function deletarAgendamento(id) {
         }
 
         loadAgendamentos();
+        loadOrcamentos();
         if (typeof loadFinanceiro === 'function') loadFinanceiro();
         if (typeof loadClientes === 'function') loadClientes();
         if (typeof loadVeiculos === 'function') loadVeiculos();
@@ -1550,7 +2264,7 @@ async function baixarOrcamentoPNG() {
     const textoOriginalBtn = btn ? btn.innerHTML : '';
 
     if (!elemento) {
-        alert("Conteúdo do orçamento não encontrado.");
+        await igbAlert('Conteúdo do orçamento não encontrado.', { titulo: 'Erro na exportação', tipo: 'danger' });
         return;
     }
 
@@ -1613,7 +2327,7 @@ async function baixarOrcamentoPNG() {
             baixarCanvas(canvasFallback);
         } catch (erroFinal) {
             console.error("Erro ao gerar PNG do orçamento:", erroFinal);
-            alert("Não foi possível gerar o PNG do orçamento.");
+            await igbAlert('Não foi possível gerar o PNG do orçamento.', { titulo: 'Erro na exportação', tipo: 'danger' });
         }
     } finally {
         if (previewScroll) previewScroll.scrollTop = scrollAnterior;
@@ -1639,7 +2353,7 @@ window.abrirReciboAgendamento = async function(id) {
 
         if (error || !agen) {
             console.error("Erro ao buscar agendamento para recibo:", error);
-            alert("Não foi possível carregar os dados deste agendamento para o recibo.");
+            await igbAlert('Não foi possível carregar os dados deste agendamento para o recibo.', { titulo: 'Erro ao carregar', tipo: 'danger' });
             return;
         }
 
@@ -1714,9 +2428,12 @@ window.abrirReciboAgendamento = async function(id) {
             } catch (e) {}
         }
 
+        const isOrcamento = agen.status === 'Orçamento' || agen.status === 'Orçamento Recusado';
+
         if (typeof window.preencherEAbrirRecibo === 'function') {
             await window.preencherEAbrirRecibo({
-                tipo: 'receber',
+                tipo: isOrcamento ? 'orcamento' : 'receber',
+                titulo: isOrcamento ? 'ORÇAMENTO' : 'RECIBO DE PAGAMENTO',
                 valorTotal: agen.valor_total || 0,
                 cliente: agen.cliente_nome || 'Não informado',
                 descricao: agen.descricao || '-',
@@ -1729,7 +2446,7 @@ window.abrirReciboAgendamento = async function(id) {
                 local: localSugestao
             });
         } else {
-            alert("Módulo de recibo não carregado.");
+            await igbAlert('Módulo de recibo não carregado.', { titulo: 'Aviso', tipo: 'warning' });
         }
     } catch (e) {
         console.error("Erro ao abrir recibo do agendamento:", e);
@@ -1774,8 +2491,8 @@ async function loadAgendamentos() {
         }
 
         const listaSegura = Array.isArray(data) ? data : [];
-        const dataAgendamentosReais = listaSegura.filter(d => d.status !== 'Orçamento');
-        const dataOrcamentos = listaSegura.filter(d => d.status === 'Orçamento');
+        const dataAgendamentosReais = listaSegura.filter(d => d.status !== 'Orçamento' && d.status !== 'Orçamento Recusado');
+        const dataOrcamentos = listaSegura.filter(d => d.status === 'Orçamento' || d.status === 'Orçamento Recusado');
 
         if (filtroCardAtivo && cardsDataInicio && cardsDataFim) {
             let queryPeriodo = supabaseClient
@@ -1783,6 +2500,7 @@ async function loadAgendamentos() {
                 .select('*')
                 .eq('apagado', 'N')
                 .neq('status', 'Orçamento')
+                .neq('status', 'Orçamento Recusado')
                 .gte('data_agendamento', cardsDataInicio)
                 .lte('data_agendamento', cardsDataFim)
                 .order('data_agendamento', { ascending: true })
@@ -1804,7 +2522,6 @@ async function loadAgendamentos() {
             renderTabelaLista(dataAgendamentosReais, false);
         }
 
-        renderTabelaOrcamentos(dataOrcamentos);
         renderGradeVisual(dataAgendamentosReais);
 
         const inputPesquisa = document.getElementById('pesquisa-agendamentos');
@@ -1930,7 +2647,7 @@ function renderTabelaLista(data, mostrarData = false) {
     if (mobileBox) mobileBox.innerHTML = htmlMobile;
 }
 
-function renderTabelaOrcamentos(data) {
+function renderTabelaOrcamentos(data, filtradoPeriodo = false) {
     const tbody = document.getElementById('tabela-orcamentos-body');
     const mobileBox = document.getElementById('cards-orcamentos-mobile');
     if (!tbody) return;
@@ -1938,9 +2655,12 @@ function renderTabelaOrcamentos(data) {
     if (mobileBox) mobileBox.innerHTML = '';
     
     if (!data || data.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="py-12 text-center text-gray-400"><div class="flex flex-col items-center justify-center"><i class="ph ph-clipboard-text text-4xl mb-3 text-gray-300"></i><p>Nenhum orçamento cadastrado para esta data.</p></div></td></tr>`;
+        const msgVazio = filtradoPeriodo
+            ? 'Nenhum orçamento encontrado para este filtro no período.'
+            : 'Nenhum orçamento cadastrado para esta data.';
+        tbody.innerHTML = `<tr><td colspan="7" class="py-12 text-center text-gray-400"><div class="flex flex-col items-center justify-center"><i class="ph ph-clipboard-text text-4xl mb-3 text-gray-300"></i><p>${msgVazio}</p></div></td></tr>`;
         if (mobileBox) {
-            mobileBox.innerHTML = `<div class="bg-white rounded-2xl border border-gray-100 p-8 text-center text-gray-400 shadow-sm"><i class="ph ph-clipboard-text text-4xl mb-2 text-gray-300 block"></i><p class="text-sm">Nenhum orçamento cadastrado para esta data.</p></div>`;
+            mobileBox.innerHTML = `<div class="bg-white rounded-2xl border border-gray-100 p-8 text-center text-gray-400 shadow-sm"><i class="ph ph-clipboard-text text-4xl mb-2 text-gray-300 block"></i><p class="text-sm">${msgVazio}</p></div>`;
         }
         return;
     }
@@ -1949,7 +2669,15 @@ function renderTabelaOrcamentos(data) {
     let htmlMobile = '';
     data.forEach(item => {
         const statusSeguro = (item.status || 'Orçamento').trim();
-        let badgeClass = "bg-[#f3e8ff] text-purple-900 border border-purple-200"; 
+        let badgeClass = "bg-[#f3e8ff] text-purple-900 border border-purple-200";
+        let labelStatusOrc = statusSeguro.toUpperCase();
+        if (statusSeguro === 'Orçamento Recusado') {
+            badgeClass = "bg-[#faeaea] text-[#b95756] border border-red-200";
+            labelStatusOrc = 'NÃO APROVADO';
+        } else if (statusSeguro !== 'Orçamento') {
+            badgeClass = "bg-[#ebf8ee] text-green-800 border border-green-200";
+            labelStatusOrc = `VIROU AGENDA • ${statusSeguro.toUpperCase()}`;
+        }
         let servicosHtml = '-';
         let servicosChipsMobile = '';
         if (item.servicos) {
@@ -1966,7 +2694,7 @@ function renderTabelaOrcamentos(data) {
         let dataFormatada = item.data_agendamento ? escapeHtml(String(item.data_agendamento).split('-').reverse().join('/')) : '-';
         
         let subNome = "";
-        if(item.telefone_cliente) subNome += `${item.telefone_cliente} `;
+        if(item.telefone_cliente && item.telefone_cliente !== '-') subNome += `${item.telefone_cliente} `;
         if(item.cor_veiculo) subNome += `| ${item.cor_veiculo} `;
         if(item.ano_veiculo) subNome += `| ${item.ano_veiculo}`;
 
@@ -1980,9 +2708,9 @@ function renderTabelaOrcamentos(data) {
                 <td class="py-4 px-4 font-bold text-gray-800">${escapeHtml(item.descricao || '-')}</td>
                 <td class="py-4 px-4 w-64">${servicosHtml}</td>
                 <td class="py-4 px-4 font-bold text-gray-900 w-32">${valorFormatado}</td>
-                <td class="py-4 px-4 w-32 text-center"><span class="px-3 py-1.5 rounded uppercase text-[10px] font-bold tracking-wider shadow-sm ${badgeClass}">${escapeHtml(statusSeguro.toUpperCase())}</span></td>
+                <td class="py-4 px-4 w-40 text-center"><span class="px-2.5 py-1.5 rounded uppercase text-[10px] font-bold tracking-wider shadow-sm whitespace-nowrap ${badgeClass}">${escapeHtml(labelStatusOrc)}</span></td>
                 <td class="py-4 px-4 w-32 text-center whitespace-nowrap">
-                    <button onclick="abrirReciboAgendamento('${orcIdJs}')" class="text-gray-400 hover:text-green-600 mx-1 transition-colors" title="Imprimir Recibo"><i class="ph ph-receipt text-xl"></i></button>
+                    <button onclick="abrirReciboAgendamento('${orcIdJs}')" class="text-gray-400 hover:text-green-600 mx-1 transition-colors" title="Imprimir Recibo/Orçamento"><i class="ph ph-receipt text-xl"></i></button>
                     <button onclick="editarAgendamento('${orcIdJs}')" class="text-gray-400 hover:text-purple-600 mx-1 transition-colors" title="Editar/Aprovar"><i class="ph ph-pencil-simple text-xl"></i></button>
                     <button onclick="deletarAgendamento('${orcIdJs}')" class="text-gray-400 hover:text-red-600 mx-1 transition-colors" title="Apagar"><i class="ph ph-trash text-xl"></i></button>
                 </td>
@@ -1993,7 +2721,7 @@ function renderTabelaOrcamentos(data) {
             <div class="mobile-list-card bg-white rounded-2xl border border-gray-100 shadow-sm p-4 space-y-2.5">
                 <div class="flex items-center justify-between gap-2">
                     <span class="text-xs font-bold text-gray-700 flex items-center gap-1"><i class="ph ph-calendar-blank text-purple-600 text-base"></i> ${dataFormatada}</span>
-                    <span class="px-2.5 py-1 rounded-lg uppercase text-[10px] font-bold tracking-wider shrink-0 ${badgeClass}">${escapeHtml(statusSeguro.toUpperCase())}</span>
+                    <span class="px-2.5 py-1 rounded-lg uppercase text-[10px] font-bold tracking-wider shrink-0 ${badgeClass}">${escapeHtml(labelStatusOrc)}</span>
                 </div>
 
                 <div>
@@ -2135,15 +2863,7 @@ function pesquisarAgendamentos() {
         }
     }
 
-    let trOrca = document.getElementById("tabela-orcamentos").getElementsByTagName("tr");
-    for (let i = 1; i < trOrca.length; i++) {
-        if (trOrca[i].getElementsByTagName("td").length > 1) { 
-            if ((trOrca[i].textContent || trOrca[i].innerText).toLowerCase().indexOf(input) > -1) trOrca[i].style.display = "";
-            else trOrca[i].style.display = "none";
-        }
-    }
-    
-    document.querySelectorAll('#cards-agendamentos-mobile .mobile-list-card, #cards-orcamentos-mobile .mobile-list-card').forEach(card => {
+    document.querySelectorAll('#cards-agendamentos-mobile .mobile-list-card').forEach(card => {
         const txt = (card.textContent || card.innerText || '').toLowerCase();
         card.style.display = (!input || txt.indexOf(input) > -1) ? '' : 'none';
     });
@@ -2156,4 +2876,22 @@ function pesquisarAgendamentos() {
             card.style.display = (!input || textoCard.indexOf(input) > -1) ? "" : "none";
         });
     }
+}
+
+function pesquisarOrcamentos() {
+    let input = (document.getElementById("pesquisa-orcamentos")?.value || "").toLowerCase().trim();
+    const tabelaOrc = document.getElementById("tabela-orcamentos");
+    if (tabelaOrc) {
+        let trOrca = tabelaOrc.getElementsByTagName("tr");
+        for (let i = 1; i < trOrca.length; i++) {
+            if (trOrca[i].getElementsByTagName("td").length > 1) {
+                if ((trOrca[i].textContent || trOrca[i].innerText).toLowerCase().indexOf(input) > -1) trOrca[i].style.display = "";
+                else trOrca[i].style.display = "none";
+            }
+        }
+    }
+    document.querySelectorAll('#cards-orcamentos-mobile .mobile-list-card').forEach(card => {
+        const txt = (card.textContent || card.innerText || '').toLowerCase();
+        card.style.display = (!input || txt.indexOf(input) > -1) ? '' : 'none';
+    });
 }
