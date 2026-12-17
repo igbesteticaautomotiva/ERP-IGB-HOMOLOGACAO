@@ -270,6 +270,7 @@ async function carregarServicosExistentesFinanceiro(registro) {
 }
 
 function abrirModalNovoFinanceiro() {
+    modalActionContext = 'novo';
     baixarAoSalvarFinanceiro = false;
     finServicosSelecionados = [];
     document.getElementById('btn-baixar-fin').classList.add('hidden');
@@ -1150,14 +1151,24 @@ async function editarGrupo(gId) {
 }
 
 async function deletarFinanceiro(id) {
-    if(confirm('Tem certeza que deseja apagar esta parcela específica?')) {
+    const ok = await igbConfirm('Tem certeza que deseja apagar esta parcela específica?', {
+        titulo: 'Excluir lançamento',
+        tipo: 'danger',
+        textoConfirmar: 'Sim, apagar'
+    });
+    if (ok) {
         await supabaseClient.from('financeiro').update({ apagado: 'S' }).eq('id', id);
         loadFinanceiro();
     }
 }
 
 async function deletarGrupo(gId) {
-    if(confirm('Tem certeza que deseja apagar TODO este lançamento e TODAS as suas parcelas?')) {
+    const ok = await igbConfirm('Tem certeza que deseja apagar TODO este lançamento e TODAS as suas parcelas?', {
+        titulo: 'Excluir lançamento parcelado',
+        tipo: 'danger',
+        textoConfirmar: 'Sim, apagar tudo'
+    });
+    if (ok) {
         await supabaseClient.from('financeiro').update({ apagado: 'S' }).eq('grupo_id', gId);
         loadFinanceiro();
     }
@@ -1182,6 +1193,7 @@ function pesquisarFinanceiro() {
 // FUNÇÕES DO MODAL DE RECIBO (UNIFICADO: FINANCEIRO, AGENDAMENTOS & ORÇAMENTOS)
 // -------------------------------------------------------------------------
 let reciboNomeArquivo = 'recibo.png';
+let reciboTipoAtual = 'receber';
 let reciboServicosItens = [];
 
 const RECIBO_PREFS_STORAGE_KEY = 'igb_recibo_campos_prefs';
@@ -1358,7 +1370,8 @@ window.atualizarCampoTextoRecibo = function(campo, valor) {
 
     if (campo === 'titulo') {
         const el = document.getElementById('rec-titulo');
-        if (el) el.innerText = (valor || '').trim() || 'RECIBO DE PAGAMENTO';
+        const tituloFallback = reciboTipoAtual === 'orcamento' ? 'ORÇAMENTO' : 'RECIBO DE PAGAMENTO';
+        if (el) el.innerText = (valor || '').trim() || tituloFallback;
     } else if (campo === 'valor') {
         const inputEl = document.getElementById('input-rec-valor');
         const digitos = String(valor || '').replace(/\D/g, '');
@@ -1428,13 +1441,15 @@ window.resetarPadraoCamposRecibo = function() {
 
 window.preencherEAbrirRecibo = async function(dados) {
     const isPagar = dados.tipo === 'pagar';
+    const isOrcamento = dados.tipo === 'orcamento';
+    reciboTipoAtual = isOrcamento ? 'orcamento' : (isPagar ? 'pagar' : 'receber');
 
     const logoImgEl = document.getElementById('rec-logo-img');
     if (logoImgEl && typeof window.IGB_LOGO_BASE64 === 'string') {
         logoImgEl.src = window.IGB_LOGO_BASE64;
     }
 
-    const tituloInicial = dados.titulo || 'RECIBO DE PAGAMENTO';
+    const tituloInicial = dados.titulo || (isOrcamento ? 'ORÇAMENTO' : 'RECIBO DE PAGAMENTO');
     const vTotal = parseFloat(dados.valorTotal || 0);
     const valorFormatado = formatarNumeroParaMoeda(vTotal);
     const clienteInicial = (dados.cliente || '').trim() || 'Não informado';
@@ -1446,8 +1461,8 @@ window.preencherEAbrirRecibo = async function(dados) {
     const placaInicial = (dados.placa || '').trim().toUpperCase();
 
     document.getElementById('rec-titulo').innerText = tituloInicial;
-    document.getElementById('label-rec-valor').innerText = isPagar ? 'Valor Pago:' : 'Valor Recebido:';
-    document.getElementById('label-rec-cliente').innerText = isPagar ? 'Enviado para:' : 'Recebemos de:';
+    document.getElementById('label-rec-valor').innerText = isOrcamento ? 'Valor Total:' : (isPagar ? 'Valor Pago:' : 'Valor Recebido:');
+    document.getElementById('label-rec-cliente').innerText = isOrcamento ? 'Cliente:' : (isPagar ? 'Enviado para:' : 'Recebemos de:');
     document.getElementById('rec-valor').innerText = valorFormatado;
     document.getElementById('rec-cliente').innerText = clienteInicial;
     document.getElementById('rec-descricao').innerText = descricaoInicial;
@@ -1524,7 +1539,9 @@ window.preencherEAbrirRecibo = async function(dados) {
     atualizarVisibilidadeCamposRecibo(false);
 
     const nomeCliArquivo = (dados.cliente || 'Avulso').replace(/\s+/g, '_');
-    reciboNomeArquivo = `Recibo_IGB_${nomeCliArquivo}.png`;
+    reciboNomeArquivo = isOrcamento
+        ? `Orcamento_IGB_${nomeCliArquivo}.png`
+        : `Recibo_IGB_${nomeCliArquivo}.png`;
 
     document.getElementById('modal-recibo').classList.remove('hidden');
 };
@@ -1624,7 +1641,7 @@ window.abrirRecibo = async function(id) {
         
         if (error) {
             console.error("Erro ao buscar recibo no banco:", error);
-            alert("Não foi possível carregar os dados deste recibo.");
+            await igbAlert('Não foi possível carregar os dados deste recibo.', { titulo: 'Erro ao carregar', tipo: 'danger' });
             return;
         }
 
@@ -1661,7 +1678,7 @@ window.abrirReciboGrupo = async function(gId) {
 
         if (error || !data || data.length === 0) {
             console.error("Erro ao buscar grupo para recibo:", error);
-            alert("Não foi possível carregar os dados deste lançamento para o recibo.");
+            await igbAlert('Não foi possível carregar os dados deste lançamento para o recibo.', { titulo: 'Erro ao carregar', tipo: 'danger' });
             return;
         }
 
@@ -2014,7 +2031,7 @@ window.baixarReciboPNG = async function() {
     const textoOriginalBtn = btn ? btn.innerHTML : '';
 
     if (!elemento) {
-        alert("Conteúdo do recibo não encontrado.");
+        await igbAlert('Conteúdo do recibo não encontrado.', { titulo: 'Erro na exportação', tipo: 'danger' });
         return;
     }
 
@@ -2029,7 +2046,8 @@ window.baixarReciboPNG = async function() {
         .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
         .replace(/[^a-zA-Z0-9_\- ]/g, '')
         .replace(/\s+/g, '_') || 'Avulso';
-    const nomeArquivo = `Recibo_IGB_${nomeCliLimpo}.png`;
+    const prefixoArq = reciboTipoAtual === 'orcamento' ? 'Orcamento_IGB' : 'Recibo_IGB';
+    const nomeArquivo = `${prefixoArq}_${nomeCliLimpo}.png`;
 
     const scrollAnterior = previewScroll ? previewScroll.scrollTop : 0;
 
@@ -2065,7 +2083,7 @@ window.baixarReciboPNG = async function() {
             dispararDownloadCanvasPNG(canvasFallback, nomeArquivo);
         } catch (erroFinal) {
             console.error("Erro ao gerar PNG do recibo:", erroFinal);
-            alert("Não foi possível gerar o PNG do recibo. Verifique o console do navegador.");
+            await igbAlert('Não foi possível gerar o PNG do recibo. Verifique o console do navegador.', { titulo: 'Erro na exportação', tipo: 'danger' });
         }
     } finally {
         if (previewScroll) previewScroll.scrollTop = scrollAnterior;
