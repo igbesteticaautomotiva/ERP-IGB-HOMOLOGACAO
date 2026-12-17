@@ -729,7 +729,7 @@ async function atualizarVeiculoMini(id) {
     const ano = document.getElementById(`cli-edit-vei-ano-${id}`).value;
 
     if(!nome) {
-        alert("O modelo do veículo é obrigatório!");
+        await igbAlert('O modelo do veículo é obrigatório.', { titulo: 'Campo obrigatório', tipo: 'warning' });
         return;
     }
 
@@ -737,7 +737,7 @@ async function atualizarVeiculoMini(id) {
 
     if (error) {
         console.error(error);
-        alert("Erro ao atualizar o veículo.");
+        await igbAlert('Não foi possível atualizar o veículo. Tente novamente.', { titulo: 'Erro ao salvar', tipo: 'danger' });
     } else {
         const btn = document.getElementById(`btn-salvar-vei-${id}`);
         if(btn) {
@@ -755,7 +755,12 @@ async function atualizarVeiculoMini(id) {
 }
 
 async function deletarVeiculoMini(id, clienteNome) {
-    if(confirm('Tem certeza que deseja apagar este veículo?')) {
+    const ok = await igbConfirm('Tem certeza que deseja apagar este veículo do cadastro do cliente?', {
+        titulo: 'Excluir veículo',
+        tipo: 'danger',
+        textoConfirmar: 'Sim, apagar'
+    });
+    if (ok) {
         await supabaseClient.from('veiculos').update({ apagado: 'S' }).eq('id', id);
         carregarVeiculosDoClienteModal(clienteNome); 
         if(typeof loadVeiculos === 'function') loadVeiculos();
@@ -774,7 +779,10 @@ async function salvarCliente(event) {
     const apenasNumeros = telefoneVal.replace(/\D/g, '');
 
     if (apenasNumeros.length !== 11) {
-        alert("Por favor, preencha o telefone corretamente contendo exatos 11 números (DDD + 9 dígitos).\nExemplo: (11) 99999-9999");
+        await igbAlert('Preencha o telefone corretamente contendo exatos 11 números (DDD + 9 dígitos).\nExemplo: (11) 99999-9999', {
+            titulo: 'Telefone inválido',
+            tipo: 'warning'
+        });
         telefoneInput.focus();
         return;
     }
@@ -1113,7 +1121,12 @@ async function carregarFinanceiroCliente(clienteNome) {
 }
 
 async function deletarCliente(id) {
-    if(confirm('Tem certeza que deseja apagar este cliente?')) {
+    const ok = await igbConfirm('Tem certeza que deseja apagar este cliente?', {
+        titulo: 'Excluir cliente',
+        tipo: 'danger',
+        textoConfirmar: 'Sim, apagar'
+    });
+    if (ok) {
         await supabaseClient.from('clientes').update({ apagado: 'S' }).eq('id', id);
         loadClientes();
     }
@@ -1453,14 +1466,14 @@ window.inserirVariavelTemplateWhatsapp = function(token) {
     textarea.setSelectionRange(novaPos, novaPos);
 };
 
-window.salvarTemplateWhatsapp = function() {
+window.salvarTemplateWhatsapp = async function() {
     const editId = (document.getElementById('wpp-tpl-edit-id')?.value || '').trim();
     const nome = (document.getElementById('wpp-tpl-nome')?.value || '').trim();
     const cor = document.getElementById('wpp-tpl-cor')?.value || 'blue';
     const texto = (document.getElementById('wpp-tpl-texto')?.value || '').trim();
 
     if (!texto) {
-        alert('Digite o texto da mensagem.');
+        await igbAlert('Digite o texto da mensagem antes de salvar.', { titulo: 'Texto obrigatório', tipo: 'warning' });
         document.getElementById('wpp-tpl-texto')?.focus();
         return;
     }
@@ -1481,7 +1494,7 @@ window.salvarTemplateWhatsapp = function() {
     }
 
     if (!nome) {
-        alert('Informe um nome para este modelo de mensagem.');
+        await igbAlert('Informe um nome para este modelo de mensagem.', { titulo: 'Nome obrigatório', tipo: 'warning' });
         document.getElementById('wpp-tpl-nome')?.focus();
         return;
     }
@@ -1506,8 +1519,13 @@ window.salvarTemplateWhatsapp = function() {
     }
 };
 
-window.excluirTemplateWhatsapp = function(id) {
-    if (!confirm('Deseja excluir esta mensagem pronta?')) return;
+window.excluirTemplateWhatsapp = async function(id) {
+    const ok = await igbConfirm('Deseja excluir esta mensagem pronta?', {
+        titulo: 'Excluir modelo',
+        tipo: 'danger',
+        textoConfirmar: 'Excluir'
+    });
+    if (!ok) return;
     const modelos = carregarTemplatesWhatsapp();
     modelos.atalhos = (modelos.atalhos || []).filter(t => String(t.id) !== String(id));
     salvarTemplatesWhatsappStorage(modelos);
@@ -1532,8 +1550,13 @@ window.restaurarFaixaAutoWhatsapp = function(faixaKey) {
     }
 };
 
-window.restaurarTemplatesPadraoWhatsapp = function() {
-    if (!confirm('Deseja restaurar todas as pré-definições originais? As mensagens personalizadas criadas por você serão removidas.')) return;
+window.restaurarTemplatesPadraoWhatsapp = async function() {
+    const ok = await igbConfirm('Deseja restaurar todas as pré-definições originais? As mensagens personalizadas criadas por você serão removidas.', {
+        titulo: 'Restaurar padrões',
+        tipo: 'danger',
+        textoConfirmar: 'Sim, restaurar'
+    });
+    if (!ok) return;
     const padrao = obterTemplatesPadraoWhatsapp();
     salvarTemplatesWhatsappStorage(padrao);
     wppTemplateAtivoId = 'auto';
@@ -1548,10 +1571,10 @@ window.usarTemplateDoGerenciador = function(id) {
     aplicarTemplateWhatsapp(id);
 };
 
-window.salvarTextoAtualComoTemplateWhatsapp = function() {
+window.salvarTextoAtualComoTemplateWhatsapp = async function() {
     let texto = (document.getElementById('wpp-mensagem-texto')?.value || '').trim();
     if (!texto) {
-        alert('Digite uma mensagem antes de salvar como modelo.');
+        await igbAlert('Digite uma mensagem antes de salvar como modelo.', { titulo: 'Mensagem vazia', tipo: 'warning' });
         return;
     }
     if (wppContextoAtual) {
@@ -1568,13 +1591,13 @@ window.salvarTextoAtualComoTemplateWhatsapp = function() {
     abrirFormTemplateWhatsapp('', texto);
 };
 
-window.abrirModalWhatsappCliente = function(clienteId, veiculoPreferido = '') {
+window.abrirModalWhatsappCliente = async function(clienteId, veiculoPreferido = '') {
     const cli = clientesEnriquecidosCache.find(c => String(c.id) === String(clienteId));
     if (!cli) return;
 
     const telLimpo = (cli.telefone || '').replace(/\D/g, '');
     if (telLimpo.length < 10) {
-        alert('Este cliente não possui um número de telefone válido cadastrado.');
+        await igbAlert('Este cliente não possui um número de telefone válido cadastrado.', { titulo: 'Telefone ausente', tipo: 'warning' });
         return;
     }
 
@@ -1658,7 +1681,7 @@ window.enviarWhatsappPersonalizado = function() {
     fecharModalWhatsappCliente();
 };
 
-function chamarWhatsappModal() {
+async function chamarWhatsappModal() {
     if (idEditCliente && clientesEnriquecidosCache.some(c => String(c.id) === String(idEditCliente))) {
         window.abrirModalWhatsappCliente(idEditCliente);
         return;
@@ -1667,7 +1690,7 @@ function chamarWhatsappModal() {
     if(telefone.length >= 10) {
         window.open(`https://api.whatsapp.com/send?phone=55${telefone}`, '_blank');
     } else {
-        alert('Preencha um número de telefone válido.');
+        await igbAlert('Preencha um número de telefone válido com DDD.', { titulo: 'Telefone inválido', tipo: 'warning' });
     }
 }
 
@@ -1718,15 +1741,21 @@ window.abrirLancamentoAgendamentoDoCliente = async function(agendamentoId, dataA
     if (typeof agendamentosInicializado !== 'undefined') agendamentosInicializado = true;
     if (typeof filtroCardAtivo !== 'undefined') filtroCardAtivo = null;
 
-    if (statusAlvo === 'Orçamento') {
-        if (typeof currentAgenTab !== 'undefined') currentAgenTab = 'orcamentos';
-    } else {
-        if (typeof currentAgenTab !== 'undefined' && currentAgenTab === 'orcamentos') currentAgenTab = 'lista';
-        if (dataAlvo && dataAlvo.includes('-')) {
-            const partes = dataAlvo.split('-').map(Number);
-            if (partes.length === 3 && !partes.some(isNaN) && typeof dataAtualFiltro !== 'undefined') {
-                dataAtualFiltro = new Date(partes[0], partes[1] - 1, partes[2]);
-            }
+    if (statusAlvo === 'Orçamento' || statusAlvo === 'Orçamento Recusado') {
+        if (typeof switchTab === 'function') {
+            switchTab('orcamentos', 'ORÇAMENTOS');
+        }
+        if (typeof editarAgendamento === 'function') {
+            await editarAgendamento(agendamentoId);
+        }
+        return;
+    }
+
+    if (typeof currentAgenTab !== 'undefined' && currentAgenTab !== 'lista' && currentAgenTab !== 'grade') currentAgenTab = 'lista';
+    if (dataAlvo && dataAlvo.includes('-')) {
+        const partes = dataAlvo.split('-').map(Number);
+        if (partes.length === 3 && !partes.some(isNaN) && typeof dataAtualFiltro !== 'undefined') {
+            dataAtualFiltro = new Date(partes[0], partes[1] - 1, partes[2]);
         }
     }
 
