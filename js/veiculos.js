@@ -162,6 +162,8 @@ function switchVeiTab(tab) {
 
 async function openModalVeiculo() {
     idEditVeiculo = null;
+    const tituloVei = document.getElementById('titulo-modal-veiculo');
+    if (tituloVei) tituloVei.innerText = 'Novo Carro';
     document.getElementById('form-veiculo').reset();
     document.getElementById('vei-categoria').value = "Hatch/Sedan"; // Padrão
     
@@ -227,6 +229,8 @@ async function editarVeiculo(id) {
     
     if (data) {
         idEditVeiculo = id;
+        const tituloVei = document.getElementById('titulo-modal-veiculo');
+        if (tituloVei) tituloVei.innerText = 'Editar Carro';
         
         const selCli = document.getElementById('vei-cliente-nome');
         const { data: clientes } = await supabaseClient.from('clientes').select('nome').eq('apagado', 'N').order('nome');
@@ -316,7 +320,12 @@ async function carregarHistoricoVeiculo(clienteNome, veiculoNome) {
 }
 
 async function deletarVeiculo(id) {
-    if(confirm('Tem certeza que deseja apagar este veículo?')) {
+    const ok = await igbConfirm('Tem certeza que deseja apagar este veículo?', {
+        titulo: 'Excluir veículo',
+        tipo: 'danger',
+        textoConfirmar: 'Sim, apagar'
+    });
+    if (ok) {
         await supabaseClient.from('veiculos').update({ apagado: 'S' }).eq('id', id);
         loadVeiculos();
     }
