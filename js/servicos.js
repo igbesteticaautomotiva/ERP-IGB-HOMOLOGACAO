@@ -133,6 +133,8 @@ function renderTabelaServicos(data) {
 
 function openModalServico() {
     idEditServico = null;
+    const tituloSrv = document.getElementById('titulo-modal-servico');
+    if (tituloSrv) tituloSrv.innerText = 'Novo Serviço';
     document.getElementById('form-servico').reset();
     
     // MÁGICA: Preenche o select com a categoria da aba que o usuário estiver olhando
@@ -177,6 +179,8 @@ async function editarServico(id) {
     const { data } = await supabaseClient.from('servicos').select('*').eq('id', id).single();
     if (data) {
         idEditServico = id;
+        const tituloSrv = document.getElementById('titulo-modal-servico');
+        if (tituloSrv) tituloSrv.innerText = 'Editar Serviço';
         document.getElementById('srv-nome').value = data.nome;
         
         const selCat = document.getElementById('srv-categoria');
@@ -195,7 +199,12 @@ async function editarServico(id) {
 }
 
 async function deletarServico(id) {
-    if(confirm('Tem certeza que deseja apagar este serviço?')) {
+    const ok = await igbConfirm('Tem certeza que deseja apagar este serviço?', {
+        titulo: 'Excluir serviço',
+        tipo: 'danger',
+        textoConfirmar: 'Sim, apagar'
+    });
+    if (ok) {
         await supabaseClient.from('servicos').update({ apagado: 'S' }).eq('id', id);
         loadServicos();
     }
