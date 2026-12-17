@@ -81,25 +81,32 @@ function verificarStatusAutomatico() {
 window.abrirMenuMobile = function() {
     const aside = document.getElementById('sidebar-menu');
     const backdrop = document.getElementById('sidebar-backdrop');
-    if (aside) aside.classList.remove('-translate-x-full');
+    if (aside) {
+        aside.classList.remove('-translate-y-full', 'opacity-0', 'pointer-events-none');
+        aside.classList.add('shadow-2xl');
+    }
     if (backdrop) backdrop.classList.remove('hidden');
 };
 
 window.fecharMenuMobile = function() {
     const aside = document.getElementById('sidebar-menu');
     const backdrop = document.getElementById('sidebar-backdrop');
-    if (aside) aside.classList.add('-translate-x-full');
+    if (aside) {
+        aside.classList.add('-translate-y-full', 'opacity-0', 'pointer-events-none');
+        aside.classList.remove('shadow-2xl');
+    }
     if (backdrop) backdrop.classList.add('hidden');
 };
 
 function atualizarBottomNavMobile(viewId) {
     const mapa = {
         inicio: 'mnav-inicio',
-        agendamentos: 'mnav-agendamentos',
         clientes: 'mnav-clientes',
-        financeiro: 'mnav-financeiro'
+        agendamentos: 'mnav-agendamentos',
+        financeiro: 'mnav-financeiro',
+        gerencial: 'mnav-gerencial'
     };
-    const ativoId = mapa[viewId] || 'mnav-mais';
+    const ativoId = mapa[viewId] || '';
     document.querySelectorAll('#mobile-bottom-nav .mobile-nav-item').forEach(btn => {
         if (btn.id === ativoId) {
             btn.classList.add('mobile-nav-active', 'text-blue-600');
@@ -112,8 +119,149 @@ function atualizarBottomNavMobile(viewId) {
 }
 
 document.addEventListener('keydown', (e) => {
+    const dlg = document.getElementById('modal-dialogo-sistema');
+    if (dlg && !dlg.classList.contains('hidden')) {
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            fecharDialogoSistema('cancel');
+        } else if (e.key === 'Enter') {
+            e.preventDefault();
+            fecharDialogoSistema('primary');
+        }
+        return;
+    }
     if (e.key === 'Escape') fecharMenuMobile();
 });
+
+// ==========================================
+// SISTEMA DE MODAIS DE ALERTA E CONFIRMAÇÃO (HARMÔNICO COM O ERP)
+// ==========================================
+var dialogoSistemaResolver = null;
+var dialogoSistemaModo = 'alert';
+
+function abrirDialogoSistema({ titulo, mensagem, tipo = 'info', modo = 'alert', textoConfirmar = 'Entendi', textoSecundario = '', textoCancelar = 'Cancelar' }) {
+    return new Promise((resolve) => {
+        const modal = document.getElementById('modal-dialogo-sistema');
+        if (!modal) {
+            if (modo === 'confirm') resolve(window.confirm(mensagem));
+            else if (modo === 'choice') resolve(window.confirm(mensagem) ? 'primary' : 'cancel');
+            else { window.alert(mensagem); resolve(true); }
+            return;
+        }
+
+        // Caso haja um diálogo anterior pendente, encerra como cancelado
+        if (dialogoSistemaResolver) {
+            const prev = dialogoSistemaResolver;
+            const prevModo = dialogoSistemaModo;
+            dialogoSistemaResolver = null;
+            prev(prevModo === 'choice' ? 'cancel' : false);
+        }
+
+        dialogoSistemaResolver = resolve;
+        dialogoSistemaModo = modo;
+
+        const iconWrap = document.getElementById('dlg-icon-wrap');
+        const iconEl = document.getElementById('dlg-icon');
+        const titEl = document.getElementById('dlg-titulo');
+        const msgEl = document.getElementById('dlg-mensagem');
+        const btnCancel = document.getElementById('dlg-btn-cancelar');
+        const btnSec = document.getElementById('dlg-btn-secundario');
+        const btnOk = document.getElementById('dlg-btn-confirmar');
+
+        const estilos = {
+            info: {
+                wrap: 'bg-blue-100 text-blue-600',
+                icon: 'ph ph-info text-2xl',
+                btn: 'bg-blue-600 hover:bg-blue-700 text-white'
+            },
+            warning: {
+                wrap: 'bg-yellow-100 text-yellow-700',
+                icon: 'ph ph-warning text-2xl',
+                btn: 'bg-blue-600 hover:bg-blue-700 text-white'
+            },
+            danger: {
+                wrap: 'bg-red-100 text-red-600',
+                icon: 'ph ph-trash text-2xl',
+                btn: 'bg-red-600 hover:bg-red-700 text-white'
+            },
+            success: {
+                wrap: 'bg-green-100 text-green-700',
+                icon: 'ph ph-check-circle text-2xl',
+                btn: 'bg-green-600 hover:bg-green-700 text-white'
+            }
+        };
+
+        const st = estilos[tipo] || estilos.info;
+        if (iconWrap) iconWrap.className = `w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-sm ${st.wrap}`;
+        if (iconEl) iconEl.className = st.icon;
+        if (titEl) titEl.innerText = titulo || (modo === 'alert' ? 'Aviso' : 'Confirmar ação');
+        if (msgEl) msgEl.innerText = mensagem || '';
+
+        if (btnCancel) {
+            btnCancel.innerText = textoCancelar || 'Cancelar';
+            btnCancel.classList.toggle('hidden', modo === 'alert');
+        }
+        if (btnSec) {
+            btnSec.innerText = textoSecundario || '';
+            btnSec.classList.toggle('hidden', modo !== 'choice' || !textoSecundario);
+        }
+        if (btnOk) {
+            btnOk.innerText = textoConfirmar || (modo === 'alert' ? 'Entendi' : 'Confirmar');
+            btnOk.className = `flex-auto sm:flex-none text-center px-3.5 sm:px-4 py-2 rounded-xl text-[11px] sm:text-xs font-bold whitespace-nowrap shadow-sm transition-colors ${st.btn}`;
+        }
+
+        modal.classList.remove('hidden');
+        setTimeout(() => { if (btnOk) btnOk.focus(); }, 20);
+    });
+}
+
+window.fecharDialogoSistema = function(acao) {
+    const modal = document.getElementById('modal-dialogo-sistema');
+    if (modal) modal.classList.add('hidden');
+    if (dialogoSistemaResolver) {
+        const res = dialogoSistemaResolver;
+        const modoAtual = dialogoSistemaModo;
+        dialogoSistemaResolver = null;
+        if (modoAtual === 'choice') {
+            res(acao === 'primary' || acao === 'secondary' ? acao : 'cancel');
+        } else {
+            res(acao === 'primary' || acao === true);
+        }
+    }
+};
+
+window.igbAlert = function(mensagem, opcoes = {}) {
+    return abrirDialogoSistema({
+        titulo: opcoes.titulo || 'Atenção',
+        mensagem,
+        tipo: opcoes.tipo || 'warning',
+        modo: 'alert',
+        textoConfirmar: opcoes.textoOk || 'Entendi'
+    });
+};
+
+window.igbConfirm = function(mensagem, opcoes = {}) {
+    return abrirDialogoSistema({
+        titulo: opcoes.titulo || 'Confirmar ação',
+        mensagem,
+        tipo: opcoes.tipo || 'warning',
+        modo: 'confirm',
+        textoConfirmar: opcoes.textoConfirmar || 'Confirmar',
+        textoCancelar: opcoes.textoCancelar || 'Cancelar'
+    });
+};
+
+window.igbChoice = function(mensagem, opcoes = {}) {
+    return abrirDialogoSistema({
+        titulo: opcoes.titulo || 'Escolha uma opção',
+        mensagem,
+        tipo: opcoes.tipo || 'warning',
+        modo: 'choice',
+        textoConfirmar: opcoes.textoPrimario || 'Confirmar',
+        textoSecundario: opcoes.textoSecundario || '',
+        textoCancelar: opcoes.textoCancelar || 'Cancelar'
+    });
+};
 
 // ==========================================
 // NAVEGAÇÃO E MODAIS
@@ -124,9 +272,13 @@ function switchTab(viewId, title, elementoClicado = null) {
 
     const viewInicio = document.getElementById('view-inicio');
     if (viewInicio) viewInicio.classList.add('hidden');
+    const viewGerencial = document.getElementById('view-gerencial');
+    if (viewGerencial) viewGerencial.classList.add('hidden');
     document.getElementById('view-clientes').classList.add('hidden');
     document.getElementById('view-financeiro').classList.add('hidden');
     document.getElementById('view-agendamentos').classList.add('hidden');
+    const viewOrcamentos = document.getElementById('view-orcamentos');
+    if (viewOrcamentos) viewOrcamentos.classList.add('hidden');
     document.getElementById('view-servicos').classList.add('hidden');
     document.getElementById('view-veiculos').classList.add('hidden');
     document.getElementById('view-construcao').classList.add('hidden');
@@ -161,6 +313,12 @@ function switchTab(viewId, title, elementoClicado = null) {
         document.getElementById('nav-agendamentos').classList.add('bg-gray-800', 'text-white', 'border-l-4', 'border-white', 'rounded-r-lg');
         if (typeof supabaseClient !== 'undefined' && supabaseClient) initAgendamentos();
     }
+    else if (viewId === 'orcamentos') {
+        if (viewOrcamentos) viewOrcamentos.classList.remove('hidden');
+        const navOrc = document.getElementById('nav-orcamentos');
+        if (navOrc) navOrc.classList.add('bg-gray-800', 'text-white', 'border-l-4', 'border-white', 'rounded-r-lg');
+        if (typeof supabaseClient !== 'undefined' && supabaseClient && typeof initOrcamentos === 'function') initOrcamentos();
+    }
     else if (viewId === 'servicos') {
         document.getElementById('view-servicos').classList.remove('hidden');
         document.getElementById('nav-servicos').classList.add('bg-gray-800', 'text-white', 'border-l-4', 'border-white', 'rounded-r-lg');
@@ -170,6 +328,12 @@ function switchTab(viewId, title, elementoClicado = null) {
         document.getElementById('view-veiculos').classList.remove('hidden');
         document.getElementById('nav-veiculos').classList.add('bg-gray-800', 'text-white', 'border-l-4', 'border-white', 'rounded-r-lg');
         if (typeof supabaseClient !== 'undefined' && supabaseClient) loadVeiculos();
+    }
+    else if (viewId === 'gerencial') {
+        if (viewGerencial) viewGerencial.classList.remove('hidden');
+        const navGer = document.getElementById('nav-gerencial');
+        if (navGer) navGer.classList.add('bg-gray-800', 'text-white', 'border-l-4', 'border-white', 'rounded-r-lg');
+        if (typeof supabaseClient !== 'undefined' && supabaseClient && typeof loadGerencial === 'function') loadGerencial(true);
     }
     else {
         document.getElementById('view-construcao').classList.remove('hidden');
@@ -376,20 +540,35 @@ document.addEventListener('DOMContentLoaded', () => {
 const THEME_STORAGE_KEY = 'igb_theme';
 
 function atualizarBotaoTemaUI(isDark) {
-    const icon = document.getElementById('theme-toggle-icon');
-    const label = document.getElementById('theme-toggle-label');
-    const btn = document.getElementById('btn-toggle-theme');
+    const pares = [
+        {
+            icon: document.getElementById('theme-toggle-icon'),
+            label: document.getElementById('theme-toggle-label'),
+            btn: document.getElementById('btn-toggle-theme'),
+            iconSize: 'text-lg'
+        },
+        {
+            icon: document.getElementById('theme-toggle-icon-mobile'),
+            label: document.getElementById('theme-toggle-label-mobile'),
+            btn: document.getElementById('btn-toggle-theme-mobile'),
+            iconSize: 'text-base'
+        }
+    ];
 
-    if (icon) {
-        icon.className = isDark ? 'ph ph-sun text-lg text-yellow-400' : 'ph ph-moon text-lg text-gray-700';
-    }
-    if (label) {
-        label.innerText = isDark ? 'Claro' : 'Escuro';
-    }
-    if (btn) {
-        btn.title = isDark ? 'Alternar para Modo Claro' : 'Alternar para Modo Escuro';
-        btn.setAttribute('aria-pressed', String(isDark));
-    }
+    pares.forEach(({ icon, label, btn, iconSize }) => {
+        if (icon) {
+            icon.className = isDark
+                ? `ph ph-sun ${iconSize} text-yellow-400`
+                : `ph ph-moon ${iconSize} text-gray-700`;
+        }
+        if (label) {
+            label.innerText = isDark ? 'Claro' : 'Escuro';
+        }
+        if (btn) {
+            btn.title = isDark ? 'Alternar para Modo Claro' : 'Alternar para Modo Escuro';
+            btn.setAttribute('aria-pressed', String(isDark));
+        }
+    });
 }
 
 window.aplicarTema = function(tema) {
@@ -401,6 +580,9 @@ window.aplicarTema = function(tema) {
     } catch (e) {}
 
     atualizarBotaoTemaUI(isDark);
+    if (typeof atualizarTemaGraficosGerencial === 'function') {
+        atualizarTemaGraficosGerencial();
+    }
 };
 
 window.toggleTema = function() {
